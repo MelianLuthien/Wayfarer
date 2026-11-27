@@ -275,6 +275,56 @@ static int link_is_child(void)
     return (word & 1) != 0;
 }
 
+#define FN_WRITE_TEXT   0xd24e50ull    /* (gd, const char **, hash): queues a game-data string */
+#define FN_WRITE_VEC    0xe856d0ull    /* (gd, const float[3], hash): queues a game-data vector */
+#define H_NEXT_BANC     0xee27bf71u
+#define H_NEXT_START    0x0b570ab2u
+#define H_NEXT_POS      0x52046b85u
+#define H_NEXT_ROT      0x1662143eu
+
+/* Asks the game to go to map `banc` at coordinates: a plain event, then the map change is reserved in the
+ * game data with an empty start position and the position to appear at. */
+static int do_travel_xyz(u64 link_actor, const char *banc, const float *xyz)
+{
+    u64 b = g_base;
+    u64 now = now_ms();
+    if (g_tp_last_ms && now - g_tp_last_ms < 8000) { dbg("[wayfarer] teleport ignored: a request is still in progress\n"); return 0; }
+    u64 gh = *(u64 *)(b + OFF_GD_HOLDER), eh = *(u64 *)(b + OFF_EV_HOLDER);
+    void *gd = gh ? *(void **)gh : 0, *em = eh ? *(void **)eh : 0;
+    if (!gd || !em) { dbg("[wayfarer] teleport unavailable: managers missing\n"); return 0; }
+    if (((FnEvent)(b + FN_EVENT))(em, 0)) { dbg("[wayfarer] teleport waits: an event is playing\n"); return 0; }
+    u8 loading = 0;
+    if (((FnBoolGet)(b + FN_BOOL2))(gd, &loading, H_LOADING) && loading) { dbg("[wayfarer] teleport ignored: a map is loading\n"); return 0; }
+    if (!cpy(g_tp_str[0], banc, 128)) return 0;
+    g_tp_str[1][0] = 0;
+    static float pos[4] __attribute__((aligned(16))), rot[4] __attribute__((aligned(16)));
+    for (int i = 0; i < 3; i++) { pos[i] = xyz[i]; rot[i] = 0.f; }
+
+    u8 *arg = g_tp_arg;
+    ((FnArg)(b + FN_MAKE_ARG))(arg);
+    char *buf = (char *)*(u64 *)(arg + 6800);
+    u32 cap = *(u32 *)(arg + 6808);
+    if (!buf || !cpy(buf, "DefaultParentEvent", (int)cap)) return 0;
+    ((FnSetLink)(b + FN_SET_LINK))(arg + 0x1950, link_actor, 0);
+    u64 result = ((FnReq)(b + FN_REQUEST))(em, arg);
+    for (int i = 0; i < 2; i++) {
+        u8 *l = arg + (i ? 0x1950 : 0x1968);
+        *(u64 *)l = b + LINK_VTABLE;
+        ((FnRelLink)(b + FN_REL_LINK))(l);
+    }
+    dbgx("teleport request result", result);
+    if (!(u32)result) { dbg("[wayfarer] teleport refused by the game\n"); return 0; }
+    typedef void (*FnWrite)(void *, const void *, u32);
+    const char *scene = g_tp_str[0], *start = g_tp_str[1];
+    ((FnWrite)(b + FN_WRITE_TEXT))(gd, &scene, H_NEXT_BANC);
+    ((FnWrite)(b + FN_WRITE_TEXT))(gd, &start, H_NEXT_START);
+    ((FnWrite)(b + FN_WRITE_VEC))(gd, pos, H_NEXT_POS);
+    ((FnWrite)(b + FN_WRITE_VEC))(gd, rot, H_NEXT_ROT);
+    g_tp_last_ms = now;
+    dbg("[wayfarer] teleport requested (coordinates)\n");
+    return 1;
+}
+
 /* Travel to a place (its usual entrance). */
 static int do_teleport(u64 link_actor, int idx)
 {
@@ -291,12 +341,14 @@ static int do_teleport_spot(u64 link_actor, int s)
 {
     if (s < 0 || s >= SPOT_COUNT) return 0;
     dbgx("teleport to spot", (u64)s);
+    if (spot_xyz[s]) return do_travel_xyz(link_actor, nth(spot_dest, s * 3), spot_pos[spot_xyz[s] - 1]);
     return do_travel(link_actor, nth(spot_dest, s * 3), nth(spot_dest, s * 3 + 1), nth(spot_dest, s * 3 + 2));
 }
 
 static int place_of(const char *banc);
 #include "cheats2.h"
 #include "cheats3.h"
+#include "cheats4.h"
 
 /* While our pause holds, Link's update does not run, so the menu's own work is served from the
  * controller hook: item edits, the counts on the Items tab, and saving a position. Everything else
@@ -309,7 +361,7 @@ static void paused_step(void)
         int r = __atomic_exchange_n(&g_item_req, 0, __ATOMIC_SEQ_CST) - 1;
         if (game_ready()) item_edit(r >> 8, r & 255);
     }
-    if (g_tab == 1 && (++g_icnt_tick % 20 == 0 || g_icnt_dirty)) { g_icnt_dirty = 0; refresh_counts(); }
+    if (g_tab == TAB_ITEMS && (++g_icnt_tick % 20 == 0 || g_icnt_dirty)) { g_icnt_dirty = 0; refresh_counts(); }
 }
 
 #define FN_FALL_DAMAGE  0x4858d0ull    /* (fall state, definition, request): queues the damage of a landing */
@@ -382,10 +434,16 @@ void wf_actor_pre(void *owner)
     back_step(a);
     static u32 age_tick;
     if (++age_tick % 15 == 0) g_child_now = link_is_child();
-    if (g_cheat[4]) flight_step(a);
-    else if (g_speed || g_jump || g_cheat[6]) speed_step(a);
+    if (g_hit_name) {   /* noted by the damage hook, which cannot log itself */
+        const char *n = g_hit_name;
+        g_hit_name = 0;
+        dbg("[wayfarer] hit changed on:\n");
+        dbg(n);
+    }
+    if (g_cheat[4]) { flight_step(a); g_sp_actor = 0; }
+    else if (g_speed || g_jump || g_cheat[6] || g_cheat[9]) { speed_step(a); g_fl_actor = 0; }
     else g_fl_actor = g_sp_actor = 0;
-    if (g_open && g_tab == 1 && (++g_icnt_tick % 20 == 0 || g_icnt_dirty)) { g_icnt_dirty = 0; refresh_counts(); }
+    if (g_open && g_tab == TAB_ITEMS && (++g_icnt_tick % 20 == 0 || g_icnt_dirty)) { g_icnt_dirty = 0; refresh_counts(); }
 
     if (!(g_cheat[1] | g_cheat[2] | g_cheat[3])) return;
     if (++g_ticks % (g_cheat[3] ? 3 : 10)) return;   /* the magic meter needs a quicker rhythm */

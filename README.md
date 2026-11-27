@@ -44,14 +44,23 @@ Press **R3** while you play and a carved-wood pause menu opens over the game. Wa
 | **Infinite Magic** | Your magic never runs out. |
 | **Infinite Rupees** | Your wallet is always full. |
 | **Infinite Ammo** | Arrows, bombs, Bombchus, Deku Sticks, Deku Nuts and Deku Seeds refill to your current capacity. |
-| **No Fall Damage** | Landing from any height does not hurt. Other damage works as usual. |
-| **Chicken Gravity** | Fall slowly and steadily, as if carrying a cucco. Very long falls still play the freefall animation after about three seconds, so pair it with **God Mode** for tall cliffs. |
-| **Flight** | Fly freely: the left stick moves, **ZR** rises, **ZL** descends. |
-| **Movement Speed** | Run at 1x, 1.5x, 2x or 3x. |
-| **Jump Height** | Jump at 1x, 2x, 3x or 5x. |
+| **One Hit Kill** | Your hits kill ordinary enemies. Bosses are not affected. |
+| **Damage Mult** | Your hits do 1x, 2x, 4x or 8x damage to ordinary enemies. |
 | **Switch Age** | Swap between child and adult Link (the map reloads). |
 
 The refills only top you up to what you already have: 30 bombs in a 30-bomb bag, a wallet at its current size. They never raise a capacity, and they leave items you haven't found alone.
+
+### Movement
+
+| Cheat | What it does |
+| --- | --- |
+| **Chicken Gravity** | Fall slowly and steadily, as if carrying a cucco. Very long falls still play the freefall animation after about three seconds, so pair it with **God Mode** for tall cliffs. |
+| **No Fall Damage** | Landing from any height does not hurt. Other damage works as usual. |
+| **Flight** | Fly freely, through walls: the left stick moves, **ZR** rises, **ZL** descends. |
+| **Noclip** | Walk through walls and fences: when you push the stick and Link is held back, he is carried through. This is a guess about what you want, so switch it off if he drifts. |
+| **Movement Speed** | Run, swim and climb at 1x, 1.5x, 2x or 3x. |
+| **Jump Height** | Jump at 1x, 2x, 3x or 5x. |
+| **Flight Speed** | Fly at 1x, 2x, 3x or 5x. |
 
 ### Items
 
@@ -71,7 +80,7 @@ Every item in the game, as an icon grid: swords, shields, tunics, boots, bows an
 
 Thirty-one places, from Kokiri Forest to Ganon's Castle, sorted either **alphabetically** or in the **order you would discover them** on a first playthrough. Press **Y** to switch the sort and **X** to star your favorites; favorites always float to the top.
 
-Press **A** or **Right** on a place to move into its list of arrival spots (an entrance, a warp pad, a boss room), then **A** to go. The cursor starts on the place's usual arrival point, so **A** twice takes you there. The list shows the spots for your current age. Story spots and boss rooms may start a scene when you arrive.
+Press **A** or **Right** on a place to move into its list of arrival spots (an entrance, a warp pad, a boss room), then **A** to go. The cursor starts on the place's usual arrival point, so **A** twice takes you there. The list shows the spots for your current age. Story spots and boss rooms may start a scene when you arrive. Some spots are plain positions rather than entrances; a few of them sit right at a doorway, so Link may walk straight into the next area, and a story or boss spot may leave a black screen that only restarting the game clears.
 
 ## Installation
 
@@ -93,7 +102,7 @@ You need the game (title ID `0400486024DEC000`, version **1.1.1**, build ID `E0F
 | --- | --- |
 | **R3** | Open or close the menu |
 | **D-pad Up / Down** | Move the selection (hold to keep moving) |
-| **D-pad Left / Right** | Move between the two columns on Player and World; change a value (speed, jump, hour), with Left at 1x crossing back; on Teleport, Right (or A) moves to a place's spots and Left goes back |
+| **D-pad Left / Right** | Move between the two columns on Player, Movement and World; change a value (damage, speed, jump, hour), with Left at 1x crossing back; on Teleport, Right (or A) moves to a place's spots and Left goes back |
 | **A** | Switch the selected cheat on or off, or run the selected action |
 | **B** | Close the menu (in a list of spots, go back) |
 | **L / R** | Previous / next tab |
@@ -108,10 +117,10 @@ While the menu is open the game is paused and doesn't see your inputs (the music
 
 ## Status
 
-Wayfarer 1.0 was the first public release; 1.1 adds saved favorites, a steadier Chicken Gravity, working song icons and a marker that shows whether a position is saved. 1.1.1 stops Wayfarer from blocking the emulator's built-in frame-rate patches (FPS Unlock, Dynamic FPS, High refresh fixes and others). 1.2 adds named arrival spots, pausing while the menu is open, No Fall Damage and Return to Last Location.
+Wayfarer 1.0 was the first public release; 1.1 adds saved favorites, a steadier Chicken Gravity, working song icons and a marker that shows whether a position is saved. 1.1.1 stops Wayfarer from blocking the emulator's built-in frame-rate patches (FPS Unlock, Dynamic FPS, High refresh fixes and others). 1.2 adds named arrival spots, pausing while the menu is open, No Fall Damage, Return to Last Location, the Movement tab, Noclip, Flight Speed, swim and climb speed, One Hit Kill and the damage multiplier.
 
 - Written and tested by hand on **Lichii for Windows** with game version 1.1.1. It has not been tried on real hardware or in other emulators.
-- God Mode, the infinite refills, Movement Speed, Flight, Free Camera and Teleport have had the most play-testing. **Chicken Gravity**, **Jump Height** and Teleport **favorites** are the newest and have had the least.
+- God Mode, the infinite refills, Movement Speed, Flight, Free Camera and Teleport have had the most play-testing. **One Hit Kill**, **Damage Mult**, **Noclip**, **Flight Speed**, swimming and climbing speed and the position-only arrival spots are the newest and have had the least.
 - Teleport favorites and the sort order are saved to `wayfarer/favorites.bin` on the emulator's SD card, so they survive a restart. If the emulator doesn't give the game an SD card, they last only until you close the game.
 - Savestates: loading one gives Wayfarer no signal to reset, so a refill may need a moment to catch up.
 
@@ -143,7 +152,7 @@ The module is a single C file compiled freestanding for AArch64 and wrapped as a
 | --- | --- |
 | `src/wayfarer.c` | Entry point, hooks, menu state and input |
 | `src/ui.h` | All the drawing: panel, toggles, steppers, text |
-| `src/cheats*.h` | The cheats (health, refills, flight, camera, speed, teleport) |
+| `src/cheats*.h` | The cheats (health, refills, flight, camera, speed, combat, teleport) |
 | `src/items.h`, `src/destinations.h`, `src/spots.h` | Generated item, teleport and arrival-spot tables |
 | `third_party/` | Licenses of reused data |
 | `art/` | The finished icons, frame and logo that get embedded |
@@ -158,7 +167,7 @@ Wayfarer is free software under the **GNU GPL v3**; see [LICENSE](LICENSE).
 - Made by **melianluthien**.
 - The cheat logic and offsets draw on **Hookshot** (GPL-3.0), and the hook layout was worked out from **Hyrule Cheat Menu** by fxbii.dev. See [docs/RESEARCH.md](docs/RESEARCH.md).
 - The named arrival spots come from the destination list of **Fast Travel** by Clay Mullis, MIT license ([third_party/Fast-Travel-LICENSE.txt](third_party/Fast-Travel-LICENSE.txt)).
-- The addresses behind pausing and No Fall Damage were found with the help of research in **Hyrule Cheat Menu** by fxbii.dev; the code here is Wayfarer's own.
+- The addresses behind pausing, No Fall Damage, swimming, climbing and combat damage were found with the help of research in **Hyrule Cheat Menu** by fxbii.dev; the code here is Wayfarer's own.
 - Menu art: the carved frame, icons and logo were drawn for this project with AI assistance from in-game screenshots.
 - Font: [Cormorant](https://github.com/CatharsisFonts/Cormorant) by Christian Thalmann, SIL Open Font License.
 

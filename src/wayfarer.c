@@ -143,27 +143,38 @@ static int world_running(void)
 #include "destinations.h"
 #include "spots.h"
 
-#define TABS 4
-#define PLAYER_ROWS 10
+#define TABS 5
+enum { TAB_PLAYER, TAB_MOVES, TAB_ITEMS, TAB_WORLD, TAB_TELEPORT };
+/* Player and Movement each hold seven rows: four in the left column, three in the right one. */
+#define TAB_ROWS 7
+#define LEFT_ROWS 4
 /* No static pointer tables anywhere: the module has no relocations, so any
  * absolute address stored in data would be wrong at runtime. */
 /* Strings live in one blob and are found by walking it: a chain of ifs can be
  * compiled into a table of pointers, which would need relocations. */
-static const char labels_blob[] = "God Mode\0Infinite Magic\0Infinite Rupees\0Infinite Ammo\0No Fall Damage\0Chicken Gravity\0Flight\0Movement Speed\0Jump Height\0Switch Age";
+/* Rows 0..6 are the Player tab, 7..13 the Movement tab. */
+static const char labels_blob[] =
+    "God Mode\0Infinite Magic\0Infinite Rupees\0Infinite Ammo\0One Hit Kill\0Damage Mult\0Switch Age\0"
+    "Chicken Gravity\0No Fall Damage\0Flight\0Noclip\0Movement Speed\0Jump Height\0Flight Speed";
 static const char descs_blob[] =
     "Replenish your hearts automatically.\0"
     "Your magic never runs out.\0"
     "Your wallet is always full.\0"
     "Your ammo never runs out.\0"
-    "Landing from any height does not hurt.\0"
+    "Your hits kill ordinary enemies. Bosses are not affected.\0"
+    "Left / Right: your hits do more damage to enemies.\0"
+    "Switch between child and adult Link.\0"
     "Fall slowly, like carrying a chicken.\0"
-    "Fly freely. Stick moves, ZR rises, ZL descends.\0"
-    "Left / Right: run faster.\0"
+    "Landing from any height does not hurt.\0"
+    "Fly through walls. Stick moves, ZR rises, ZL descends.\0"
+    "Walk through walls. Switch it off if Link drifts.\0"
+    "Left / Right: run, swim and climb faster.\0"
     "Left / Right: jump higher.\0"
-    "Switch between child and adult Link.";
-/* What each Player row does, as the number activate() takes: 0..4, 6 and 7 flip that cheat, 61 / 63 step speed / jump, 103 switch age. */
-static const u8 player_what[PLAYER_ROWS] = {0, 3, 1, 2, 7, 6, 4, 61, 63, 103};
-static const char tabs_blob[] = "Player\0Items\0World\0Teleport";
+    "Left / Right: fly faster.";
+/* What each row does, as the number activate() takes: 0..4 and 6..9 flip that cheat; 61 / 63 / 65 / 67 step
+ * speed / jump / flight speed / damage up (one less steps down); 103 switches age. */
+static const u8 row_what[2 * TAB_ROWS] = {0, 3, 1, 2, 8, 67, 103, 6, 7, 4, 9, 61, 63, 65};
+static const char tabs_blob[] = "Player\0Movement\0Items\0World\0Teleport";
 static const char wlabels_blob[] = "Save Position\0Return to Position\0Return to Last Location\0Time of Day\0Free Camera";
 static const char wdescs_blob[] =
     "Remember where you are standing.\0"
@@ -190,7 +201,7 @@ static volatile int g_sel;       /* selected row */
 static volatile int g_dlg;       /* warning dialog visible */
 static volatile int g_warned;    /* warning accepted this session */
 static volatile int g_pending;   /* row waiting for the warning */
-static volatile int g_tab;       /* 0 Player, 1 Items, 2 World, 3 Teleport */
+static volatile int g_tab;       /* one of TAB_* */
 static volatile int g_tsel;      /* selected row of the Teleport list */
 static volatile int g_tsub;      /* 1: showing the arrival spots of the selected place */
 static volatile int g_ssel;      /* selected spot in that list */
@@ -209,7 +220,11 @@ volatile int g_world_req;        /* 1 time, 2 mark, 3 return, 4 age, 6 last loca
 volatile int g_item_req;         /* (item * 256 + op) + 1: served on the game thread */
 static volatile int g_icount[ITEM_COUNT];   /* what the pouch holds, refreshed while the Items tab is open */
 extern volatile int g_tp_req;    /* set here, served on the game thread (cheats.h) */
-static volatile int g_cheat[8];  /* God, Rupees, Items, Magic, Flight, Free camera, Chicken gravity, No fall damage */
+static volatile int g_cheat[10]; /* God, Rupees, Items, Magic, Flight, Free camera, Chicken gravity, No fall damage, One Hit Kill, Noclip */
+static volatile int g_dmg;       /* damage multiplier, 0..3: 1x, 2x, 4x, 8x */
+static volatile int g_fspeed;    /* flight speed, 0..3: 1x, 2x, 3x, 5x */
+static const char *volatile g_hit_name;   /* the last enemy whose damage was changed, for the log */
+static volatile int g_msel;      /* selected Movement row */
 static volatile int g_speed;     /* 0..3: 1x, 1.5x, 2x, 3x */
 static volatile int g_jump;      /* 0..3: 1x, 2x, 3x, 5x */
 static volatile int g_stk[4];    /* raw sticks: left x, y, right x, y (before the game sees them) */
@@ -368,6 +383,14 @@ static void activate(int what)
         g_jump = (g_jump + 3) & 3;
     } else if (what == 63) {
         g_jump = (g_jump + 1) & 3;
+    } else if (what == 64) {
+        g_fspeed = (g_fspeed + 3) & 3;
+    } else if (what == 65) {
+        g_fspeed = (g_fspeed + 1) & 3;
+    } else if (what == 66) {
+        g_dmg = (g_dmg + 3) & 3;
+    } else if (what == 67) {
+        g_dmg = (g_dmg + 1) & 3;
     } else {
         g_cheat[what] = !g_cheat[what];
     }
@@ -378,6 +401,14 @@ static void request(int what)
 {
     if (!g_warned) { g_pending = what; g_dlg = 1; }
     else activate(what);
+}
+
+static int is_stepper(int what) { return what > 60 && what < 100; }
+
+/* The position (0..3) of the stepper that `what` raises. */
+static int step_value(int what)
+{
+    return (what == 61 ? g_speed : what == 63 ? g_jump : what == 65 ? g_fspeed : g_dmg) & 3;
 }
 
 static void menu_input_inner(u64 e)
@@ -404,7 +435,7 @@ static void menu_input_inner(u64 e)
     }
     if (e & BIT(B_L)) g_tab = (g_tab + TABS - 1) % TABS;
     if (e & BIT(B_R)) g_tab = (g_tab + 1) % TABS;
-    if (g_tab == 3 && g_tsub) {
+    if (g_tab == TAB_TELEPORT && g_tsub) {
         int n = tp_items(g_tlist[g_tsel]);
         if (e & (BIT(B_B) | BIT(B_LEFT))) g_tsub = 0;
         else if (n) {
@@ -415,23 +446,28 @@ static void menu_input_inner(u64 e)
         return;
     }
     if (e & BIT(B_B)) { g_open = 0; return; }
-    if (g_tab == 0) {
-        if (e & BIT(B_UP)) g_sel = (g_sel + PLAYER_ROWS - 1) % PLAYER_ROWS;
-        if (e & BIT(B_DOWN)) g_sel = (g_sel + 1) % PLAYER_ROWS;
-        /* two columns of five; on a stepper Left lowers the value, and at 1x goes back across */
-        if (g_sel == 7 && g_speed) {
-            if (e & BIT(B_LEFT)) request(60);
-        } else if (g_sel == 8 && g_jump) {
-            if (e & BIT(B_LEFT)) request(62);
-        } else if ((e & BIT(B_LEFT)) && g_sel >= 5) {
-            g_sel -= 5;
+    if (g_tab == TAB_PLAYER || g_tab == TAB_MOVES) {
+        volatile int *sel = g_tab == TAB_PLAYER ? &g_sel : &g_msel;
+        int s = *sel;
+        if (e & BIT(B_UP)) s = (s + TAB_ROWS - 1) % TAB_ROWS;
+        if (e & BIT(B_DOWN)) s = (s + 1) % TAB_ROWS;
+        int what = row_what[g_tab * TAB_ROWS + s];
+        /* the steppers are in the right column: Left lowers the value, and at 1x goes back across */
+        if (is_stepper(what) && step_value(what)) {
+            if (e & BIT(B_LEFT)) request(what - 1);
+        } else if ((e & BIT(B_LEFT)) && s >= LEFT_ROWS) {
+            *sel = s - LEFT_ROWS;
             return;
         }
-        if (g_sel == 7 && (e & BIT(B_RIGHT))) request(61);
-        else if (g_sel == 8 && (e & BIT(B_RIGHT))) request(63);
-        else if ((e & BIT(B_RIGHT)) && g_sel < 5) g_sel += 5;
-        if (e & BIT(B_A)) request(player_what[g_sel]);
-    } else if (g_tab == 1) {
+        if (is_stepper(what)) {
+            if (e & BIT(B_RIGHT)) request(what);
+        } else if ((e & BIT(B_RIGHT)) && s < LEFT_ROWS) {
+            s += LEFT_ROWS;
+            if (s >= TAB_ROWS) s = TAB_ROWS - 1;
+        }
+        *sel = s;
+        if (e & BIT(B_A)) request(row_what[g_tab * TAB_ROWS + s]);
+    } else if (g_tab == TAB_ITEMS) {
         int s = g_isel;
         if (e & BIT(B_LEFT)) s = s > 0 ? s - 1 : ITEM_COUNT - 1;
         if (e & BIT(B_RIGHT)) s = s < ITEM_COUNT - 1 ? s + 1 : 0;
@@ -443,7 +479,7 @@ static void menu_input_inner(u64 e)
             if (e & BIT(B_X)) request(1000 + s * 256 + 65);
             if (e & BIT(B_Y)) request(1000 + s * 256 + 63);
         }
-    } else if (g_tab == 2) {
+    } else if (g_tab == TAB_WORLD) {
         if (e & BIT(B_UP)) g_wsel = (g_wsel + WORLD_ROWS - 1) % WORLD_ROWS;
         if (e & BIT(B_DOWN)) g_wsel = (g_wsel + 1) % WORLD_ROWS;
         /* rows 0..2 are the left column, 3..4 the right one; on the time stepper Left and Right set the hour */
@@ -456,7 +492,7 @@ static void menu_input_inner(u64 e)
             g_wsel = 1;
         }
         if (e & BIT(B_A)) request(world_what[g_wsel]);
-    } else if (g_tab == 3) {
+    } else if (g_tab == TAB_TELEPORT) {
         if (!g_tl_ok) tp_rebuild();
         if (e & BIT(B_UP)) g_tsel = (g_tsel + TP_COUNT - 1) % TP_COUNT;
         if (e & BIT(B_DOWN)) g_tsel = (g_tsel + 1) % TP_COUNT;
@@ -1007,6 +1043,10 @@ void wf_init(void)
     t[4] = (u64)wf_thunk4;   /* 0x820 */
     t[5] = (u64)wf_nvn_load; /* 0x828 */
     t[6] = (u64)wf_fall;     /* 0x830 */
+    t[10] = (u64)wf_swim;    /* 0x850 */
+    t[11] = (u64)wf_climb;   /* 0x858 */
+    wf_damage_back = base + DAMAGE_BACK;
+    t[12] = (u64)wf_damage_thunk;   /* 0x860 */
     wf_actor_orig = base + WF_ACTOR_FALLBACK;   /* the actor trampoline's "pacibsp; b body" tail */
     t[9] = (u64)wf_actor_thunk; /* 0x848 */
     t[15] = (u64)wf_cam_hook;   /* 0x878 */

@@ -85,28 +85,29 @@ int main(int argc, char **argv)
     g_speed = 2; g_jump = 1;
     for (int i = 0; i < ITEM_COUNT; i++) g_icount[i] = (i * 7) %% 5 == 0 ? 0 : (ITEM_IS_QTY(i) ? 10 + i : 1);
 
-    g_tab = 0; g_sel = 0; paint_panel(); shot(out, "tab0");
+    g_tab = TAB_PLAYER; g_sel = 0; paint_panel(); shot(out, "tab0");
     g_sel = 6; paint_panel(); shot(out, "tab0b");
-    g_tab = 1; g_isel = 14; paint_panel(); shot(out, "tab1");
+    g_tab = TAB_ITEMS; g_isel = 14; paint_panel(); shot(out, "tab1");
     g_isel = 62; paint_panel(); shot(out, "tab1b");
-    g_tab = 2; g_wsel = 0; g_marked = 1; paint_panel(); shot(out, "tab2m");
+    g_tab = TAB_WORLD; g_wsel = 0; g_marked = 1; paint_panel(); shot(out, "tab2m");
     g_marked = 0; paint_panel(); shot(out, "tab2n");
     g_wsel = 2; paint_panel(); shot(out, "tab2");
     g_wsel = 3; paint_panel(); shot(out, "tab2b");
-    g_tab = 3; g_tfav = (1u << 4) | (1u << 20); g_tsort = 1; g_tl_ok = 0; g_tsel = 2; paint_panel(); shot(out, "tab3");
+    g_tab = TAB_TELEPORT; g_tfav = (1u << 4) | (1u << 20); g_tsort = 1; g_tl_ok = 0; g_tsel = 2; paint_panel(); shot(out, "tab3");
     g_tsub = 1; g_ssel = 0; paint_panel(); shot(out, "spots");
     g_tsel = 3; g_ssel = 8; paint_panel(); shot(out, "spots2");
-    g_tsub = 0; g_tab = 0; g_sel = 4; g_cheat[7] = 1; paint_panel(); shot(out, "fall");
-    g_tab = 3; g_tsel = 2; g_tsub = 0; paint_panel(); shot(out, "tab3");
+    g_tsub = 0; g_tab = TAB_MOVES; g_msel = 1; g_cheat[7] = 1; paint_panel(); shot(out, "fall");
+    g_tab = TAB_TELEPORT; g_tsel = 2; g_tsub = 0; paint_panel(); shot(out, "tab3");
     g_tsub = 1; g_ssel = 1; paint_panel(); shot(out, "spots");
     /* a place whose only way in is the extra entrance row */
     for (int i = 0; i < TP_COUNT; i++) if (g_tlist[i] == 22) g_tsel = i;
     g_ssel = 0; paint_panel(); shot(out, "spots2");
     g_tsel = 2;
-    g_tsub = 0; g_tab = 2; g_wsel = 2; g_marked = 1; g_has_back = 1; g_back_place = 4; paint_panel(); shot(out, "tab2");
-    g_tab = 0; g_sel = 7; paint_panel(); shot(out, "tab0b");
+    g_tsub = 0; g_tab = TAB_WORLD; g_wsel = 2; g_marked = 1; g_has_back = 1; g_back_place = 4; paint_panel(); shot(out, "tab2");
+    g_tab = TAB_MOVES; g_msel = 4; g_speed = 1; g_fspeed = 2; g_cheat[9] = 1; paint_panel(); shot(out, "moves");
+    g_tab = TAB_PLAYER; g_sel = 5; g_dmg = 2; g_cheat[8] = 1; paint_panel(); shot(out, "tab0b");
     g_sel = 0; paint_panel(); shot(out, "tab0");
-    g_tab = 1; g_isel = 12; paint_panel(); shot(out, "tab1");
+    g_tab = TAB_ITEMS; g_isel = 12; paint_panel(); shot(out, "tab1");
     g_dlg = 1; paint_panel(); shot(out, "dialog");
     return 0;
 }
@@ -121,7 +122,7 @@ subprocess.run([os.environ.get("ZIG", "zig"), "cc", "-O1", "-Wall", "-Wno-unused
                 "-o", exe, os.path.join(work, "uitest_main.c")], check=True)
 subprocess.run([exe, art, OUT, str(SCALE)], check=True)
 w, h = 540 * SCALE, 340 * SCALE
-for n in ("tab0", "tab0b", "tab1", "tab1b", "tab2", "tab2b", "tab3", "spots", "spots2", "fall", "dialog"):
+for n in ("tab0", "tab0b", "tab1", "tab1b", "tab2", "tab2b", "tab3", "spots", "spots2", "fall", "moves", "dialog"):
     d = open(os.path.join(OUT, n + ".rgba"), "rb").read()
     Image.frombytes("RGBA", (w, h), d).convert("RGB").save(os.path.join(OUT, n + ".png"))
     os.remove(os.path.join(OUT, n + ".rgba"))

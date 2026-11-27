@@ -36,7 +36,16 @@ NPAD_HOOKS = [
     (0x346C1D4, 0x828, 0x129E390),
     # The landing code's call that queues fall damage.
     (0x482B54, 0x830, 0x4859D0),
+    # The calls that set Link's swimming velocity and submit a climbing step (two places).
+    (0x280FC44, 0x850, 0x3019D50),
+    (0x27CD040, 0x858, 0x320B2E0),
+    (0x27D08E4, 0x858, 0x320B2E0),
 ]
+
+# The damage queue's `ldadd w8,w8,[x9]`: jump into the module, which may change w8, runs it and comes back.
+DAMAGE_SITE = 0x4899FC + NSO_HDR
+DAMAGE_ORIG = 0xB8280128
+DAMAGE_SLOT = 0x860
 
 
 def b(pc, target, link=False):
@@ -129,6 +138,17 @@ def camera_trampoline(pc):
     return code
 
 
+def damage_trampoline(pc):
+    """adrp x16,page; ldr x16,[x16,#slot]; cbz x16,+8; br x16; the replaced add; b back"""
+    code = adrp(pc, 16, BRIDGE)
+    code += struct.pack("<I", 0xF9400000 | ((DAMAGE_SLOT // 8) << 10) | (16 << 5) | 16)
+    code += struct.pack("<I", 0xB4000000 | (2 << 5) | 16)
+    code += struct.pack("<I", 0xD61F0200)
+    code += struct.pack("<I", DAMAGE_ORIG)
+    code += b(pc + 20, DAMAGE_SITE - NSO_HDR + 4)
+    return code
+
+
 def layout():
     """Give each trampoline an address: first gap with room, biggest pieces first."""
     free = [list(gap) for gap in GAPS]
@@ -143,21 +163,31 @@ def layout():
     camera = take(len(camera_trampoline(GAPS[-1][0])))   # its length does not depend on its address
     life = take(44)
     actor = take(24)
-    npad = [take(20) for _ in NPAD_HOOKS]
-    return camera, life, actor, npad
+    damage = take(24)
+    shared = {}   # sites with the same slot and target share one trampoline
+    for _, slot, orig in NPAD_HOOKS:
+        if (slot, orig) not in shared:
+            shared[slot, orig] = take(20)
+    npad = [shared[slot, orig] for _, slot, orig in NPAD_HOOKS]
+    return camera, life, actor, damage, npad
 
 
-CAMERA_AT, LIFE_AT, ACTOR_AT, NPAD_AT = layout()
+CAMERA_AT, LIFE_AT, ACTOR_AT, DAMAGE_AT, NPAD_AT = layout()
 # memory offset (from main) of the actor trampoline's fallback (pacibsp; b body)
 ACTOR_FALLBACK = ACTOR_AT + 16
 
 
 def records():
     recs = []
+    written = set()
     for pc, (site, slot, orig) in zip(NPAD_AT, NPAD_HOOKS):
         site_m, orig_m = site - NSO_HDR, orig - NSO_HDR
         recs.append((site, b(site_m, pc, link=True)))
-        recs.append((pc + NSO_HDR, trampoline(pc, slot, orig_m)))
+        if pc not in written:
+            written.add(pc)
+            recs.append((pc + NSO_HDR, trampoline(pc, slot, orig_m)))
+    recs.append((DAMAGE_SITE, b(DAMAGE_SITE - NSO_HDR, DAMAGE_AT)))
+    recs.append((DAMAGE_AT + NSO_HDR, damage_trampoline(DAMAGE_AT)))
     recs.append((ACTOR_SITE, b(ACTOR_SITE - NSO_HDR, ACTOR_AT)))
     recs.append((ACTOR_AT + NSO_HDR, actor_trampoline(ACTOR_AT)))
     recs.append((LIFE_SITE, b(LIFE_SITE - NSO_HDR, LIFE_AT)))

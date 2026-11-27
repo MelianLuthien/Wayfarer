@@ -556,34 +556,46 @@ static void paint_panel(void)
         plate(x, 70.5f, 15, 15, 7.5f);
         text_c(3, (int)(x + 8.0f), 156, e ? "R" : "L", EDGE);
     }
+    /* Each tab is as wide as its icon and name; the room left between L and R is shared evenly. */
+    int tab_need = 0;
+    for (int t = 0; t < TABS; t++) tab_need += 26 + text_w(0, nth(tabs_blob, t));
+    int tab_pad = (414 - tab_need) / TABS, x = 63 + (414 - tab_need - tab_pad * TABS) / 2;
     for (int t = 0; t < TABS; t++) {
-        float x = 66.0f + (float)t * 102.5f;
-        if (t == g_tab) plate(x, 64, 100.5f, 28, 14);
-        draw_icon((int)(x + 4.0f), 66, 24, ICON_TAB_PLAYER + t);
-        text(0, (int)(x + 33.0f), 156, nth(tabs_blob, t), t == g_tab ? EDGE : DESC, 255);
+        static const u8 tab_icon[TABS] = {ICON_TAB_PLAYER, ICON_ROW_SPEED, ICON_TAB_ITEMS, ICON_TAB_WORLD, ICON_TAB_TELEPORT};
+        const char *name = nth(tabs_blob, t);
+        int w = 26 + text_w(0, name) + tab_pad, in = x + tab_pad / 2;
+        if (t == g_tab) plate((float)x, 64, (float)w, 28, 14);
+        draw_icon(in, 67, 22, tab_icon[t]);
+        text(0, in + 26, 156, name, t == g_tab ? EDGE : DESC, 255);
+        x += w;
     }
     fill(46, 98, 448, 1, BRASS, 204);
 
-    if (g_tab == 0) {
-        static const u8 row_icon[PLAYER_ROWS] = {ICON_ROW_GOD, ICON_ROW_MAGIC, ICON_ROW_RUPEES, ICON_ROW_ITEMS, ICON_BOOTS_HOVER, ICON_ROW_CHICKEN, ICON_ROW_FLY, ICON_ROW_SPEED, ICON_ROW_JUMP, ICON_ROW_AGE};
-        heading(46, 220, "Protection and supplies");
-        heading(274, 220, "Movement and form");
-        for (int i = 0; i < PLAYER_ROWS; i++) {
-            int x = i < 5 ? 46 : 274, y = 123 + (i % 5) * 26;
-            if (i == g_sel) sel_box((float)x, (float)y, 220, 25);
-            draw_icon(x + 8, y + 1, 23, row_icon[i]);
-            text(0, x + 38, 2 * y + 25, row_label(i), INK, 255);
-            if (i < 7) slider(x + 174, (float)y + 4.5f, g_cheat[player_what[i]] ? 1 : 0);
-            else if (i < 9) {
+    if (g_tab == TAB_PLAYER || g_tab == TAB_MOVES) {
+        static const u8 row_icon[2 * TAB_ROWS] = {ICON_ROW_GOD, ICON_ROW_MAGIC, ICON_ROW_RUPEES, ICON_ROW_ITEMS, ICON_SWORD_MASTER, ICON_SWORD_BIGGORON, ICON_ROW_AGE,
+                                                  ICON_ROW_CHICKEN, ICON_BOOTS_HOVER, ICON_ROW_FLY, ICON_LENS, ICON_ROW_SPEED, ICON_ROW_JUMP, ICON_ROW_FLY};
+        int moves = g_tab == TAB_MOVES, cur = moves ? g_msel : g_sel;
+        heading(46, 220, moves ? "Falling and walls" : "Protection and supplies");
+        heading(274, 220, moves ? "Speed and height" : "Combat and form");
+        for (int i = 0; i < TAB_ROWS; i++) {
+            int row = moves * TAB_ROWS + i, what = row_what[row];
+            int x = i < LEFT_ROWS ? 46 : 274, y = 123 + (i % LEFT_ROWS) * 30;
+            if (i == cur) sel_box((float)x, (float)y, 220, 28);
+            draw_icon(x + 8, y + 2, 24, row_icon[row]);
+            text(0, x + 38, 2 * y + 28, row_label(row), INK, 255);
+            if (what == 103) {
+                draw_icon(x + 183, y + 2, 23, g_child_now ? ICON_TAG_CHILD : ICON_TAG_ADULT);
+            } else if (is_stepper(what)) {
                 static const char sp_txt[] = "1x\0" "1.5x\0" "2x\0" "3x";
                 static const char jp_txt[] = "1x\0" "2x\0" "3x\0" "5x";
-                selector(x + 186, 2 * y + 25, nth(i == 7 ? sp_txt : jp_txt, (i == 7 ? g_speed : g_jump) & 3));
+                static const char dm_txt[] = "1x\0" "2x\0" "4x\0" "8x";
+                selector(x + 186, 2 * y + 28, nth(what == 61 ? sp_txt : what == 67 ? dm_txt : jp_txt, step_value(what)));
             } else {
-                draw_icon(x + 183, y + 1, 23, g_child_now ? ICON_TAG_CHILD : ICON_TAG_ADULT);
+                slider(x + 174, (float)y + 6.0f, g_cheat[what] ? 1 : 0);
             }
         }
-        text(1, 48, 530, row_desc(g_sel), DESC, 255);
-    } else if (g_tab == 1) {
+        text(1, 48, 530, row_desc(moves * TAB_ROWS + cur), DESC, 255);
+    } else if (g_tab == TAB_ITEMS) {
         int top = g_isel / 12 - 1, rows = (ITEM_COUNT + 11) / 12;
         if (top > rows - 4) top = rows - 4;
         if (top < 0) top = 0;
@@ -645,7 +657,7 @@ static void paint_panel(void)
             }
             text_r(0, 492, 530, st, g_icount[g_isel] > 0 ? GREEN : DESC);
         }
-    } else if (g_tab == 3) {
+    } else if (g_tab == TAB_TELEPORT) {
         if (!g_tl_ok) tp_rebuild();
         int place = g_tlist[g_tsel], n = tp_items(place);
         int top = g_tsel - 3;
@@ -669,7 +681,7 @@ static void paint_panel(void)
         if (n > 7) scrollbar(490, 104, 147, g_tsub ? g_ssel : 0, n);
         text(1, 48, 530, g_tsort ? "Sorted by order of discovery" : "Sorted alphabetically", DESC, 255);
         text_r(1, 492, 530, "Arrival spots", DESC);
-    } else if (g_tab == 2) {
+    } else if (g_tab == TAB_WORLD) {
         static const u8 wicon[WORLD_ROWS] = {ICON_ROW_MARK, ICON_ROW_RETURN, ICON_ROW_RETURN, ICON_ROW_TIME, ICON_ROW_CAMERA};
         heading(46, 220, "Position");
         heading(274, 220, "Sky and camera");
@@ -706,10 +718,10 @@ static void paint_panel(void)
     fill(46, 277, 448, 1, BRASS, 204);
     {
         int x = 48;
-        x = hint(x, "A", g_tab == 3 ? (g_tsub ? "Go" : "Choose spot") : g_tab == 1 ? "Toggle" : "Select");
-        if (g_tab == 1 && ITEM_IS_QTY(g_isel)) { x = hint(x, "X", "Increase"); x = hint(x, "Y", "Decrease"); }
-        if (g_tab == 3 && !g_tsub) { x = hint(x, "X", "Favorite"); x = hint(x, "Y", "Sort"); }
-        x = hint(x, "B", g_tab == 3 && g_tsub ? "Back" : "Close");
+        x = hint(x, "A", g_tab == TAB_TELEPORT ? (g_tsub ? "Go" : "Choose spot") : g_tab == TAB_ITEMS ? "Toggle" : "Select");
+        if (g_tab == TAB_ITEMS && ITEM_IS_QTY(g_isel)) { x = hint(x, "X", "Increase"); x = hint(x, "Y", "Decrease"); }
+        if (g_tab == TAB_TELEPORT && !g_tsub) { x = hint(x, "X", "Favorite"); x = hint(x, "Y", "Sort"); }
+        x = hint(x, "B", g_tab == TAB_TELEPORT && g_tsub ? "Back" : "Close");
         (void)x;
     }
 

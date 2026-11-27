@@ -58,7 +58,7 @@ Use file offsets in the mod. Derived by matching Hookshot's function table again
 - rc1 module init (DT_INIT at text 0xE0): checks the title id with `svc 0x29`, finds `main` by walking
   `QueryMemory` downward for the RX region of size 0x3C47000 whose word at +4 is 0x3C4705C, checks the bridge
   table is empty, then fills slots. The module's `ret` at text 0 and MOD0 offset at text 4 are the NSO entry.
-- Slot map (IPS site -> slot): npad readers 34695F8/3469624/3469650/346976C/3469798 -> 0x800/0x808/0x810/
+- Slot map of rc1, not Wayfarer's (see `tools/mkips.py` for the current one) (IPS site -> slot): npad readers 34695F8/3469624/3469650/346976C/3469798 -> 0x800/0x808/0x810/
   0x818/0x820 (each `bl`s one of five `nn::hid` pad-state functions at memory 0x3C427F0/810/820/800/830;
   signature `long fn(State *out, int count, const u32 *npad_id)`, buttons u64 at `out+8`, R3 = StickR = bit 5);
   render hook 346C0F0/346C1D4 -> 0x828; scene reset 32C1EB0/32D8600/32BBDE0 -> 0x830/0x838/0x840;
@@ -115,6 +115,27 @@ Cheat Menu (fxbii.dev).
 - Minigame restart positions must not be used as arrival spots: `BombchuBowlingStartPos` gave a black screen, the
   request was accepted (result 1) and every later one was refused (result 0) until the game was restarted. The
   other positions of that kind are left out for the same reason, without having been tried.
+
+## 1.2 extras: movement, combat, positions (untested until the user runs it)
+
+Main memory offsets checked by disassembly; starting points from research in Hyrule Cheat Menu (fxbii.dev).
+
+- Swim: the `bl` at `0x280FB44` calls `0x3019C50` `(actor, history, mode, special, float target, float step)`.
+  The hook scales `target` for Link. Bridge slot `0x850`.
+- Climb: the `bl`s at `0x27CCF40` and `0x27D07E4` call `0x320B1E0` `(controller, request)`. The request has the
+  owner's physics handle at `+0` (`*(*(*(*(link+0x270)+0x50)+0x20)+0x10)` for Link), a kind in {0, 1, 4} at `+0x18`
+  and a translation vec3 at `+0x1C`. Slot `0x858`.
+- Damage: `ldadd w8,w8,[x9]` at `0x4899FC` adds a hit to the target's queue (`x20` state, `x19` request, `w8`
+  amount; `x16`/`x17` unused by the function). Request: `+0x14` cause (2 = contact hit), `+0x18`/`+0x1C` cap and
+  flag, `+0x28` attacker handle, `+0x30` generation; handle `+0x40` actor, `+0x48` generation. State: `+8` target,
+  `+0x18` queued. Only actors named `Enemy_*` are changed. Slot `0x860`.
+- Padding is nearly full, so the damage trampoline only jumps into the module (the register saving lives there),
+  and call sites with the same slot and target share one trampoline.
+- Positions: request event `DefaultParentEvent`, then queue into game data the next scene (hash `0xEE27BF71`), an
+  empty start position (`0x0B570AB2`), the position (`0x52046B85`) and a zero rotation (`0x1662143E`) with the
+  text writer `0xD24E50` and vector writer `0xE856D0`.
+- Noclip is not a collision change: when the stick is pushed and Link made little progress, he is moved along the
+  camera-relative stick direction.
 
 ## Stage 2 implementation (untested until the user runs it)
 

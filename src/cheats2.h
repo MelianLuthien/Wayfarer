@@ -248,7 +248,7 @@ static void do_back(u64 a)
     int s = -1;
     for (int pass = 0; pass < 2 && s < 0; pass++)
         for (int i = 0; i < SPOT_COUNT; i++)
-            if ((pass || spot_age[i] == (g_back.child ? 0 : 1)) && seq(nth(spot_dest, i * 3), g_back.banc)) { s = i; break; }
+            if (!spot_xyz[i] && (pass || spot_age[i] == (g_back.child ? 0 : 1)) && seq(nth(spot_dest, i * 3), g_back.banc)) { s = i; break; }
     if (s < 0) { dbg("[wayfarer] last location: no way into that map\n"); return; }
     BackSpot from;
     int have = back_capture(a, &from);

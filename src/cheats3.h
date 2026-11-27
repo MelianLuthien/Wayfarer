@@ -1,4 +1,4 @@
-/* No-clip flight, movement speed and free camera. Included by cheats.h after cheats2.h.
+/* Flight, noclip, movement speed and free camera. Included by cheats.h after cheats2.h.
  * Flight and the camera follow Hookshot's cheats (GPL-3.0); speed scales Link's own per-frame movement. */
 
 #define OFF_CAMMGR      0x4c86bc0ull   /* -> holder -> camera manager */
@@ -74,15 +74,68 @@ static u64 gameplay_view(void)
 
 static const float speed_mul[4] = {1.0f, 1.5f, 2.0f, 3.0f};
 static const float jump_mul[4] = {1.0f, 2.0f, 3.0f, 5.0f};
-static u64 g_sp_actor;
+static const float fly_mul[4] = {1.0f, 2.0f, 3.0f, 5.0f};
+static u64 g_sp_actor, g_sp_ms;
 static float g_sp_prev[3], g_sp_pdy;
+static u64 g_swim_ms, g_climb_ms;   /* last time the game asked for a swimming or climbing velocity */
+
+/* The left stick as a ground direction seen from the gameplay camera; length 0..1.4. */
+static void stick_dir(float *dx, float *dz)
+{
+    float right = stick(g_stk[0]), forward = stick(g_stk[1]);
+    float rx = 1.f, rz = 0.f;
+    u64 view = gameplay_view();
+    if (view && *(u64 *)view == g_base + VIEW_VT) {
+        float x = f_at(view + 8), z = f_at(view + 16), len = fsqrt_(x * x + z * z);
+        if (len > 0.01f) { rx = x / len; rz = z / len; }
+    }
+    *dx = rx * right + rz * forward;
+    *dz = rz * right - rx * forward;
+}
+
+/* True while the camera sits at Link's head (first person, aiming): the stick then looks around. */
+static int first_person(float x, float z)
+{
+    u64 view = gameplay_view();
+    if (!view || *(u64 *)view != g_base + VIEW_VT) return 0;
+    float ex = (float)*(volatile double *)(view + 96) - x, ez = (float)*(volatile double *)(view + 112) - z;
+    return ex * ex + ez * ez < 1.44f;
+}
+
+/* Noclip on foot: when the stick is pushed but Link is held back (a wall, a fence), carry him through.
+ * Height stays with the game, so he still walks on floors and falls off edges. Returns 1 if it moved x and z. */
+static int noclip_push(u64 now, float *x, float y, float *z)
+{
+    u64 el = now - g_sp_ms;
+    if (!el || el > 250 || now - g_climb_ms < 300 || (g_held & BIT(9))) return 0;   /* ZR: the shield */
+    float dx, dz;
+    stick_dir(&dx, &dz);
+    float len = fsqrt_(dx * dx + dz * dz);
+    if (len < 0.35f) return 0;
+    if (len > 1.f) { dx /= len; dz /= len; len = 1.f; }
+    if (y - g_sp_prev[1] < -0.05f || y - g_sp_prev[1] > 0.12f || first_person(*x, *z)) return 0;
+    float dt = (float)el / 1000.f;
+    if (dt > 0.05f) dt = 0.05f;
+    float run = 6.f * speed_mul[g_speed & 3];
+    float along = ((*x - g_sp_prev[0]) * dx + (*z - g_sp_prev[2]) * dz) / len;
+    if (along > 0.35f * run * len * dt) return 0;   /* he is getting there by himself */
+    *x = g_sp_prev[0] + dx * run * dt;
+    *z = g_sp_prev[2] + dz * run * dt;
+    return 1;
+}
 
 static void speed_step(u64 a)
 {
     u64 c = link_controller(a);
     if (!c || ev_playing()) { g_sp_actor = 0; return; }
     float x = f_at(a + 796), y = f_at(a + 800), z = f_at(a + 804);
-    if (g_sp_actor == a) {
+    u64 now = now_ms();
+    if (g_sp_actor == a && g_cheat[9] && noclip_push(now, &x, y, &z)) {
+        static float arg[4] __attribute__((aligned(16)));
+        arg[0] = x; arg[1] = y; arg[2] = z; arg[3] = 0.f;
+        ((void (*)(u64, float *))(g_base + FN_CHANGE_POS))(c, arg);
+        g_sp_pdy = y - g_sp_prev[1];
+    } else if (g_sp_actor == a && now - g_swim_ms > 200 && now - g_climb_ms > 200) {   /* swimming and climbing are scaled at their source */
         float dx = x - g_sp_prev[0], dy = y - g_sp_prev[1], dz = z - g_sp_prev[2], d2 = dx * dx + dz * dz;
         /* Rising fast, or rising while the rise slows down frame by frame (gravity): a jump, not a slope.
          * This holds while running too, where the sideways step is bigger than the rise. */
@@ -113,10 +166,11 @@ static void speed_step(u64 a)
         }
     }
     g_sp_actor = a;
+    g_sp_ms = now;
     g_sp_prev[0] = x; g_sp_prev[1] = y; g_sp_prev[2] = z;
 }
 
-/* ---- no-clip flight ---- */
+/* ---- flight (goes through walls) ---- */
 
 static u64 g_fl_actor, g_fl_last;
 static float g_fl_pos[3], g_fl_vel[3];
@@ -136,20 +190,11 @@ static void flight_step(u64 a)
     g_fl_last = now;
     float dt = (float)el / 1000.f;
     if (dt > 0.05f) dt = 0.05f;
-    float right = stick(g_stk[0]), forward = stick(g_stk[1]);
-    float vertical = (float)((int)((g_held >> 9) & 1) - (int)((g_held >> 8) & 1));   /* ZR up, ZL down */
-    float rx = 1.f, rz = 0.f;
-    u64 view = gameplay_view();
-    if (view && *(u64 *)view == g_base + VIEW_VT) {
-        float x = f_at(view + 8), z = f_at(view + 16), len = fsqrt_(x * x + z * z);
-        if (len > 0.01f) { rx = x / len; rz = z / len; }
-    }
     float d[3];
-    d[0] = rx * right + rz * forward;
-    d[1] = vertical;
-    d[2] = rz * right - rx * forward;
+    stick_dir(&d[0], &d[2]);
+    d[1] = (float)((int)((g_held >> 9) & 1) - (int)((g_held >> 8) & 1));   /* ZR up, ZL down */
     float len = fsqrt_(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
-    float speed = 8.f / (len > 1.f ? len : 1.f);
+    float speed = 8.f * fly_mul[g_fspeed & 3] / (len > 1.f ? len : 1.f);
     float blend = 12.f * dt;
     if (blend > 1.f) blend = 1.f;
     for (int i = 0; i < 3; i++) {
