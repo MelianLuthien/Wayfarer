@@ -584,7 +584,7 @@ static void paint_panel(void)
             draw_icon(x + 8, y + 2, 24, row_icon[row]);
             text(0, x + 38, 2 * y + 28, row_label(row), INK, 255);
             if (what == 103) {
-                draw_icon(x + 183, y + 2, 23, g_child_now ? ICON_TAG_CHILD : ICON_TAG_ADULT);
+                /* Switch Age is an action: nothing on the right */
             } else if (is_stepper(what)) {
                 static const char sp_txt[] = "1x\0" "1.5x\0" "2x\0" "3x";
                 static const char jp_txt[] = "1x\0" "2x\0" "3x\0" "5x";
@@ -682,7 +682,7 @@ static void paint_panel(void)
         text(1, 48, 530, g_tsort ? "Sorted by order of discovery" : "Sorted alphabetically", DESC, 255);
         text_r(1, 492, 530, "Arrival spots", DESC);
     } else if (g_tab == TAB_WORLD) {
-        static const u8 wicon[WORLD_ROWS] = {ICON_ROW_MARK, ICON_ROW_RETURN, ICON_ROW_RETURN, ICON_ROW_TIME, ICON_ROW_CAMERA};
+        static const u8 wicon[WORLD_ROWS] = {ICON_ROW_MARK, ICON_ROW_RETURN, ICON_ROW_RETURN, ICON_ROW_TIME, ICON_ROW_CAMERA, ICON_ROW_STAR};
         heading(46, 220, "Position");
         heading(274, 220, "Sky and camera");
         for (int i = 0; i < WORLD_ROWS; i++) {
@@ -708,7 +708,7 @@ static void paint_panel(void)
                     t[2] = ':'; t[3] = '0'; t[4] = '0'; t[5] = 0;
                     selector(x + 184, 2 * y + 41, t);
                 } else {
-                    slider(x + 170, (float)y + 12.5f, g_cheat[5] ? 1 : 0);
+                    slider(x + 170, (float)y + 12.5f, (i == 4 ? g_cheat[5] : g_frozen) ? 1 : 0);
                 }
             }
         }

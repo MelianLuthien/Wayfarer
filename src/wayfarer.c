@@ -175,17 +175,19 @@ static const char descs_blob[] =
  * speed / jump / flight speed / damage up (one less steps down); 103 switches age. */
 static const u8 row_what[2 * TAB_ROWS] = {0, 3, 1, 2, 8, 67, 103, 6, 7, 4, 9, 61, 63, 65};
 static const char tabs_blob[] = "Player\0Movement\0Items\0World\0Teleport";
-static const char wlabels_blob[] = "Save Position\0Return to Position\0Return to Last Location\0Time of Day\0Free Camera";
+static const char wlabels_blob[] = "Save Position\0Return to Position\0Return to Last Location\0Time of Day\0Free Camera\0Freeze World";
 static const char wdescs_blob[] =
     "Remember where you are standing.\0"
     "Go back to your saved spot.\0"
     "Go back to where you were before the last teleport.\0"
     "Left / Right: pick an hour. A: apply it.\0"
-    "Fly the camera. Sticks move, ZR/ZL rise and descend, A speeds up.";
-/* activate() numbers of the World rows: 100 time, 101 mark, 102 return, 104 free camera, 105 last location. */
-static const u8 world_what[5] = {101, 102, 105, 100, 104};
+    "Fly the camera. Sticks move, ZR/ZL rise and descend, A speeds up.\0"
+    "Stop everything, Link too, until you switch it off. Music plays on.";
+/* activate() numbers of the World rows: 100 time, 101 mark, 102 return, 104 free camera, 105 last location,
+ * 106 freeze the world. */
+static const u8 world_what[6] = {101, 102, 105, 100, 104, 106};
 #include "items.h"
-#define WORLD_ROWS 5
+#define WORLD_ROWS 6
 
 static const char *nth(const char *blob, int i)
 {
@@ -213,6 +215,7 @@ static volatile u32 g_tfav;      /* bit n: destination n is a favorite (kept for
 static u8 g_tlist[TP_COUNT];     /* the Teleport list: destination numbers in the order shown */
 static int g_tl_ok;
 static volatile int g_wsel;      /* selected World row */
+static volatile int g_frozen;    /* Freeze World: keep the game paused with the menu closed */
 static volatile int g_marked;   /* 1 once a position is saved (the World tab shows a green gem) */
 static volatile int g_hour = 12; /* hour chosen on the World tab */
 static volatile int g_isel;      /* selected inventory item */
@@ -372,6 +375,8 @@ static void activate(int what)
         g_open = 0;
     } else if (what >= 1000) {
         g_item_req = what - 1000 + 1;
+    } else if (what == 106) {
+        g_frozen = !g_frozen;
     } else if (what == 104) {
         g_cheat[5] = !g_cheat[5];
         if (g_cheat[5]) g_open = 0;   /* look around with the menu closed; R3 reopens it */
@@ -399,11 +404,20 @@ static void activate(int what)
     }
 }
 
+/* Actions that close the menu to happen (travel, age, time) need the world running: end a freeze. The free
+ * camera closes the menu too, but looking around a frozen world is the point. */
+static void act(int what)
+{
+    int was_open = g_open;
+    activate(what);
+    if (was_open && !g_open && what != 104) g_frozen = 0;
+}
+
 /* The first game-changing action of a session shows the warning. */
 static void request(int what)
 {
     if (!g_warned) { g_pending = what; g_dlg = 1; }
-    else activate(what);
+    else act(what);
 }
 
 static int is_stepper(int what) { return what > 60 && what < 100; }
@@ -430,7 +444,7 @@ static void menu_input_inner(u64 e)
         if (e & BIT(B_A)) {
             g_warned = 1;
             g_dlg = 0;
-            activate(g_pending);
+            act(g_pending);
         } else if (e & BIT(B_B)) {
             g_dlg = 0;
         }
@@ -485,14 +499,14 @@ static void menu_input_inner(u64 e)
     } else if (g_tab == TAB_WORLD) {
         if (e & BIT(B_UP)) g_wsel = (g_wsel + WORLD_ROWS - 1) % WORLD_ROWS;
         if (e & BIT(B_DOWN)) g_wsel = (g_wsel + 1) % WORLD_ROWS;
-        /* rows 0..2 are the left column, 3..4 the right one; on the time stepper Left and Right set the hour */
+        /* rows 0..2 are the left column, 3..5 the right one; on the time stepper Left and Right set the hour */
         if (world_what[g_wsel] == 100) {
             if (e & BIT(B_LEFT)) g_hour = (g_hour + 23) % 24;
             if (e & BIT(B_RIGHT)) g_hour = (g_hour + 1) % 24;
         } else if ((e & BIT(B_RIGHT)) && g_wsel < 3) {
-            g_wsel = g_wsel ? 4 : 3;
+            g_wsel += 3;
         } else if ((e & BIT(B_LEFT)) && g_wsel >= 3) {
-            g_wsel = 1;
+            g_wsel -= 3;
         }
         if (e & BIT(B_A)) request(world_what[g_wsel]);
     } else if (g_tab == TAB_TELEPORT) {
@@ -513,7 +527,7 @@ static void menu_input_inner(u64 e)
 
 static u64 g_base;          /* runtime address of main */
 
-/* Pausing while the menu is open uses the game's own "GameOverPause" request, which stops actors,
+/* Pausing while the menu is open, or while Freeze World is on, uses the game's own "GameOverPause" request, which stops actors,
  * physics and timers but not the music. Requests are counted, so ours is released exactly once. */
 #define FN_PAUSE_REQUEST 0xafb980ull   /* (name hash) -> nonzero when this is the only holder */
 #define FN_PAUSE_RELEASE 0xafba70ull
@@ -524,16 +538,18 @@ static void pause_sync(void)
 {
     int (*req)(u32) = (int (*)(u32))(g_base + FN_PAUSE_REQUEST);
     void (*rel)(u32) = (void (*)(u32))(g_base + FN_PAUSE_RELEASE);
-    if (g_open && !g_paused && !g_pause_refused && world_running()) {
+    int want = g_open || g_frozen;
+    if (want && !g_paused && !g_pause_refused && world_running()) {
         if (req(H_GAME_PAUSE)) {
             g_paused = 1;
             dbg("[wayfarer] game paused\n");
         } else {   /* unknown or already held: take our request back and leave the game running */
             rel(H_GAME_PAUSE);
             g_pause_refused = 1;
+            g_frozen = 0;
             dbg("[wayfarer] pause refused; the game keeps running under the menu\n");
         }
-    } else if (!g_open) {
+    } else if (!want) {
         g_pause_refused = 0;
         if (g_paused) {
             rel(H_GAME_PAUSE);
