@@ -569,6 +569,7 @@ static void (*n_cbStride)(void *, long);
 static void (*n_cbT2B)(void *, void *, void *, const int *, u64, int);
 static void (*n_cbB2T)(void *, u64, void *, void *, const int *, int);
 static void (*n_cbBarrier)(void *, int);
+static u64 (*n_cbUsed)(void *);     /* optional: only for the log */
 
 #define R(name, var)                                                          \
     do {                                                                       \
@@ -611,6 +612,7 @@ static int resolve_nvn(void *dev, GetProc gp)
     R("nvnCommandBufferCopyTextureToBuffer", n_cbT2B);
     R("nvnCommandBufferCopyBufferToTexture", n_cbB2T);
     R("nvnCommandBufferBarrier", n_cbBarrier);
+    *(void **)&n_cbUsed = gp(dev, "nvnCommandBufferGetCommandMemoryUsed");
     return 1;
 }
 
@@ -656,7 +658,7 @@ static u8 g_pool[0x400] __attribute__((aligned(64)));
 static u8 g_mpb[0x100] __attribute__((aligned(64)));
 static u8 g_sync[0x100] __attribute__((aligned(64)));
 static u8 g_cb[2][0x400] __attribute__((aligned(64)));
-static u8 g_ctl[2][0x1000] __attribute__((aligned(16)));
+static u8 g_ctl[2][0x4000] __attribute__((aligned(16)));
 static int g_ready, g_fail, g_logged;
 #if WF_READBACK
 static int g_timeouts;
@@ -683,10 +685,13 @@ static int nvn_prepare(void)
     return 1;
 }
 
+/* Command memory inside the pool, below BUF_OFF. The second buffer records one copy per rectangle of
+ * the frame's shape (at most 256 of them), so it is the big one. Every frame records the same commands
+ * over the same memory. */
 static void rec_begin(int i)
 {
-    n_cbAddCmd(g_cb[i], g_pool, (u64)i * 0x1000, 0x1000);
-    n_cbAddCtl(g_cb[i], g_ctl[i], 0x1000);
+    n_cbAddCmd(g_cb[i], g_pool, i ? 0x4000 : 0, i ? 0xC000 : 0x1000);
+    n_cbAddCtl(g_cb[i], g_ctl[i], 0x4000);
     n_cbBegin(g_cb[i]);
 }
 
@@ -777,8 +782,15 @@ static void draw_menu(void *queue, void *tex, void *win)
     /* 3: copy it onto the screen. */
     rec_begin(1);
     n_cbStride(g_cb[1], stride);
-    n_cbB2T(g_cb[1], buf, tex, 0, region, 0);
+    /* only the carved shape, so the game shows around and between the frame's curls */
+    for (int i = 0; i < PANEL_RECT_COUNT; i++) {
+        int x = panel_rects[i][0] * S, y = panel_rects[i][1] * S;
+        int part[6] = {region[0] + x, region[1] + y, 0, panel_rects[i][2] * S, panel_rects[i][3] * S, 1};
+        n_cbB2T(g_cb[1], buf + (u64)((long)y * stride + (long)x * 4), tex, 0, part, 0);
+    }
     n_cbBarrier(g_cb[1], 3);
+    static int told;
+    if (!told && n_cbUsed) { told = 1; dbgx("overlay command bytes", n_cbUsed(g_cb[1])); }
     rec_submit(queue, 1);
 }
 

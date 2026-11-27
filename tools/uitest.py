@@ -121,4 +121,12 @@ for n in ("tab0", "tab0b", "tab1", "tab1b", "tab2", "tab2b", "tab3", "spots", "s
     d = open(os.path.join(OUT, n + ".rgba"), "rb").read()
     Image.frombytes("RGBA", (w, h), d).convert("RGB").save(os.path.join(OUT, n + ".png"))
     os.remove(os.path.join(OUT, n + ".rgba"))
+# one screen over a flat backdrop, copying only the rectangles the module will copy
+hdr = open(os.path.join(ROOT, "src", "panel.h"), encoding="utf-8").read()
+cut = Image.new("RGB", (w, h), (90, 150, 90))
+shot = Image.open(os.path.join(OUT, "tab0.png"))
+for r in re.findall(r"\{(\d+), (\d+), (\d+), (\d+)\}", hdr):
+    x, y, rw, rh = (int(v) * SCALE for v in r)
+    cut.paste(shot.crop((x, y, x + rw, y + rh)), (x, y))
+cut.save(os.path.join(OUT, "cutout.png"))
 print("wrote", OUT)
