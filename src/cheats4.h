@@ -20,10 +20,7 @@ void wf_swim(u64 actor, void *history, u32 mode, u32 special, float target, floa
 void wf_climb(u64 controller, u8 *request)
 {
     void (*submit)(u64, u8 *) = (void (*)(u64, u8 *))(g_base + FN_CLIMB_VEL);
-    u64 a = g_link_a, c = a ? *(u64 *)(a + 0x270) : 0;
-    c = c ? *(u64 *)(c + 0x50) : 0;
-    c = c ? *(u64 *)(c + 0x20) : 0;
-    u64 handle = c ? *(u64 *)(c + 0x10) : 0;
+    u64 handle = physics_body(g_link_a);
     u32 kind = handle && request ? *(u32 *)(request + 0x18) : 99;
     if (!handle || *(u64 *)request != handle || (kind != 0 && kind != 1 && kind != 4)) {
         submit(controller, request);

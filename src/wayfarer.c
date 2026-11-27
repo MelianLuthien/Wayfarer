@@ -166,8 +166,8 @@ static const char descs_blob[] =
     "Switch between child and adult Link.\0"
     "Fall slowly, like carrying a chicken.\0"
     "Landing from any height does not hurt.\0"
-    "Fly through walls. Stick moves, ZR rises, ZL descends.\0"
-    "Walk through walls. Switch it off if Link drifts.\0"
+    "Stick moves, ZR rises, ZL descends.\0"
+    "Walk or fly through walls. Switch it off if Link drifts.\0"
     "Left / Right: run, swim and climb faster.\0"
     "Left / Right: jump higher.\0"
     "Left / Right: fly faster.";

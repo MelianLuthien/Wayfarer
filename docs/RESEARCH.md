@@ -134,6 +134,11 @@ Main memory offsets checked by disassembly; starting points from research in Hyr
 - Positions: request event `DefaultParentEvent`, then queue into game data the next scene (hash `0xEE27BF71`), an
   empty start position (`0x0B570AB2`), the position (`0x52046B85`) and a zero rotation (`0x1662143E`) with the
   text writer `0xD24E50` and vector writer `0xE856D0`.
+- Flight: two data pointers are swapped at run time (no patch space needed). `main+0x4C35630` points to the state
+  step `0x7290C0` `(states, x1, float out[3], context)`, whose context has the body handle at `+0x58`;
+  `main+0x4C36840` points to the member-job runner `0x130180`, and after the member `0x3890A80` the body's velocity
+  is set with `0x9D8440` (controller `*(body+8)`, vtable `0x4C34F10`). Collision stays with the game. With Noclip on,
+  Flight writes the position instead. Fall damage is dropped until Link settles after a flight.
 - Noclip is not a collision change: when the stick is pushed and Link made little progress, he is moved along the
   camera-relative stick direction.
 

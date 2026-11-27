@@ -366,11 +366,28 @@ static void paused_step(void)
 
 #define FN_FALL_DAMAGE  0x4858d0ull    /* (fall state, definition, request): queues the damage of a landing */
 
+/* Set while flying and until Link has settled afterwards, so that coming down from a flight never hurts. */
+static int g_fly_guard;
+
+static void fly_guard_step(u64 a)
+{
+    static float last_y;
+    static int still;
+    float y = f_at(a + 800);
+    if (g_cheat[4]) { g_fly_guard = 1; still = 0; }
+    else if (g_fly_guard) {
+        float dy = y - last_y;
+        still = dy < 0.005f && dy > -0.005f ? still + 1 : 0;
+        if (still > 30) g_fly_guard = 0;
+    }
+    last_y = y;
+}
+
 /* Replaces the landing code's call to that function. The request holds the amount at +0 and the
  * cause at +0x14 (4 = fall). Only Link's own falls are dropped. */
 void wf_fall(u64 state, u64 definition, void *request)
 {
-    if (g_cheat[7] && state && request && *(const u32 *)((const u8 *)request + 0x14) == 4 &&
+    if ((g_cheat[7] || g_fly_guard) && state && request && *(const u32 *)((const u8 *)request + 0x14) == 4 &&
         *(const u64 *)(state + 8) == g_link_a) {
         dbg("[wayfarer] fall damage dropped\n");
         return;
@@ -440,9 +457,11 @@ void wf_actor_pre(void *owner)
         dbg("[wayfarer] hit changed on:\n");
         dbg(n);
     }
+    fly_guard_step(a);
     if (g_cheat[4]) { flight_step(a); g_sp_actor = 0; }
     else if (g_speed || g_jump || g_cheat[6] || g_cheat[9]) { speed_step(a); g_fl_actor = 0; }
     else g_fl_actor = g_sp_actor = 0;
+    if (!g_cheat[4]) g_fly_body = 0;
     if (g_open && g_tab == TAB_ITEMS && (++g_icnt_tick % 20 == 0 || g_icnt_dirty)) { g_icnt_dirty = 0; refresh_counts(); }
 
     if (!(g_cheat[1] | g_cheat[2] | g_cheat[3])) return;

@@ -56,8 +56,8 @@ The refills only top you up to what you already have: 30 bombs in a 30-bomb bag,
 | --- | --- |
 | **Chicken Gravity** | Fall slowly and steadily, as if carrying a cucco. Very long falls still play the freefall animation after about three seconds, so pair it with **God Mode** for tall cliffs. |
 | **No Fall Damage** | Landing from any height does not hurt. Other damage works as usual. |
-| **Flight** | Fly freely, through walls: the left stick moves, **ZR** rises, **ZL** descends. |
-| **Noclip** | Walk through walls and fences: when you push the stick and Link is held back, he is carried through. This is a guess about what you want, so switch it off if he drifts. |
+| **Flight** | Fly: the left stick moves, **ZR** rises, **ZL** descends. Floors and walls stop you, and coming down never hurts. |
+| **Noclip** | Walk through walls and fences: when you push the stick and Link is held back, he is carried through. This is a guess about what you want, so switch it off if he drifts. With **Flight** on, you pass through everything, floors included. |
 | **Movement Speed** | Run, swim and climb at 1x, 1.5x, 2x or 3x. |
 | **Jump Height** | Jump at 1x, 2x, 3x or 5x. |
 | **Flight Speed** | Fly at 1x, 2x, 3x or 5x. |

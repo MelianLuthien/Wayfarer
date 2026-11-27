@@ -170,7 +170,86 @@ static void speed_step(u64 a)
     g_sp_prev[0] = x; g_sp_prev[1] = y; g_sp_prev[2] = z;
 }
 
-/* ---- flight (goes through walls) ---- */
+/* ---- flight ---- */
+
+/* Flight sets the velocity of Link's physics body, so the game's own collision still stops him at floors
+ * and walls. The game reaches both places that write that velocity through pointers in its data, so they
+ * are swapped at run time, the first time Flight is used, and need no patch space. With Noclip on as well,
+ * Flight moves Link's position directly instead and passes through everything. */
+#define FLY_STATES_PTR  0x4c35630ull   /* data: pointer to FN_FLY_STATES */
+#define FN_FLY_STATES   0x7290c0ull    /* (states, x1, float out[3], context): a step's velocity; context+0x58 = body */
+#define FLY_JOB_PTR     0x4c36840ull   /* data: pointer to FN_FLY_JOB */
+#define FN_FLY_JOB      0x130180ull    /* (job): runs a member function (job+0x10) on an object (job+8, +0x18) */
+#define FLY_JOB_MEMBER  0x3890a80ull   /* the body's velocity modifiers: ours goes on after them */
+#define BODY_CTRL_VT    0x4c34f10ull
+#define FN_SET_VELOCITY 0x9d8440ull    /* (controller, const float[3]) */
+
+static volatile u64 g_fly_body, g_fly_ms;   /* the body to steer and when that was last asked for */
+static volatile float g_fly_vel[3];
+
+/* The physics body handle behind an actor. */
+static u64 physics_body(u64 a)
+{
+    u64 c = a ? *(u64 *)(a + 0x270) : 0;
+    c = c ? *(u64 *)(c + 0x50) : 0;
+    c = c ? *(u64 *)(c + 0x20) : 0;
+    return c ? *(u64 *)(c + 0x10) : 0;
+}
+
+static int fly_velocity(u64 body, float *v)
+{
+    if (!body || body != g_fly_body || now_ms() - g_fly_ms > 250) return 0;
+    for (int i = 0; i < 3; i++) v[i] = g_fly_vel[i];
+    return 1;
+}
+
+static void wf_fly_states(u64 states, u64 x1, float *out, u64 context)
+{
+    ((void (*)(u64, u64, float *, u64))(g_base + FN_FLY_STATES))(states, x1, out, context);
+    float v[3];
+    if (g_fly_body && out && context && fly_velocity(*(u64 *)(context + 0x58), v))
+        for (int i = 0; i < 3; i++) out[i] = v[i];
+}
+
+static void wf_fly_job(u64 job)
+{
+    ((void (*)(u64))(g_base + FN_FLY_JOB))(job);
+    u64 wanted = g_fly_body;
+    if (!wanted) return;
+    long long adjust = *(const long long *)(job + 0x18);
+    u64 body = *(u64 *)(job + 8) + (u64)(adjust >> 1);
+    if (body != wanted) return;
+    u64 member = *(u64 *)(job + 0x10);
+    if (adjust & 1) {   /* a virtual member: an offset into the object's table */
+        if (member > 4096 || (member & 7)) return;
+        member = *(u64 *)(*(u64 *)body + member);
+    }
+    if (member != g_base + FLY_JOB_MEMBER) return;
+    u64 controller = *(u64 *)(body + 8);
+    float v[4] __attribute__((aligned(16))) = {0.f, 0.f, 0.f, 0.f};
+    if (!controller || *(u64 *)controller != g_base + BODY_CTRL_VT || !fly_velocity(body, v)) return;
+    ((void (*)(u64, const float *))(g_base + FN_SET_VELOCITY))(controller, v);
+}
+
+/* Swaps the two pointers once. Returns 0 if the game does not look as expected. */
+static int fly_hooks(void)
+{
+    static int state;   /* 0 not tried, 1 in place, -1 unavailable */
+    if (state) return state > 0;
+    u64 *s = (u64 *)(g_base + FLY_STATES_PTR), *j = (u64 *)(g_base + FLY_JOB_PTR);
+    MemInfo ms, mj;
+    if (query_memory((u64)s, &ms) || query_memory((u64)j, &mj) || (ms.perm & 3) != 3 || (mj.perm & 3) != 3 ||
+        *s != g_base + FN_FLY_STATES || *j != g_base + FN_FLY_JOB) {
+        dbg("[wayfarer] flight cannot use collision here; it passes through walls\n");
+        state = -1;
+        return 0;
+    }
+    __atomic_store_n(s, (u64)wf_fly_states, __ATOMIC_SEQ_CST);
+    __atomic_store_n(j, (u64)wf_fly_job, __ATOMIC_SEQ_CST);
+    dbg("[wayfarer] flight hooks in place\n");
+    state = 1;
+    return 1;
+}
 
 static u64 g_fl_actor, g_fl_last;
 static float g_fl_pos[3], g_fl_vel[3];
@@ -178,7 +257,7 @@ static float g_fl_pos[3], g_fl_vel[3];
 static void flight_step(u64 a)
 {
     u64 c = link_controller(a);
-    if (!c || ev_playing()) { g_fl_actor = 0; return; }
+    if (!c || ev_playing()) { g_fl_actor = 0; g_fly_body = 0; return; }
     u64 now = now_ms(), el = now - g_fl_last;
     if (g_fl_actor != a || el > 250) {
         for (int i = 0; i < 3; i++) { g_fl_pos[i] = f_at(a + 796 + i * 4); g_fl_vel[i] = 0.f; }
@@ -186,6 +265,7 @@ static void flight_step(u64 a)
         g_fl_last = now;
         return;
     }
+    u64 body = !g_cheat[9] && fly_hooks() ? physics_body(a) : 0;
     if (!el) return;
     g_fl_last = now;
     float dt = (float)el / 1000.f;
@@ -201,6 +281,16 @@ static void flight_step(u64 a)
         g_fl_vel[i] += (d[i] * speed - g_fl_vel[i]) * blend;
         g_fl_pos[i] += g_fl_vel[i] * dt;
     }
+    if (body) {   /* the game moves him and collides; remember where he really is */
+        for (int i = 0; i < 3; i++) {
+            g_fly_vel[i] = g_fl_vel[i];
+            g_fl_pos[i] = f_at(a + 796 + i * 4);
+        }
+        g_fly_ms = now;
+        g_fly_body = body;
+        return;
+    }
+    g_fly_body = 0;
     static float arg[4] __attribute__((aligned(16)));
     arg[0] = g_fl_pos[0]; arg[1] = g_fl_pos[1]; arg[2] = g_fl_pos[2]; arg[3] = 0.f;
     ((void (*)(u64, float *))(g_base + FN_CHANGE_POS))(c, arg);
