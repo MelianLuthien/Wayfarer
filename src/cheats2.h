@@ -86,8 +86,81 @@ static u8 *song_flag_ptr(int item)
     return (u8 *)(*(u64 *)(gd + 24) + idx * 24ull + 22);
 }
 
+/* Looks a hash up in one of the game-data maps (8-byte entries {hash, index}, open addressing). -1 if absent. */
+static int gd_index(u64 mgr, u32 map_off, u32 size_off, u32 count_off, u32 hash)
+{
+    u64 table = *(u64 *)(mgr + map_off);
+    u32 size = *(u32 *)(mgr + size_off);
+    if (!table || !size) return -1;
+    for (u32 probe = 0, slot = hash % size; probe < size; probe++, slot = (slot + 1) % size) {
+        u32 key = *(u32 *)(table + slot * 8ull);
+        if (!key) return -1;
+        if (key != hash) continue;
+        u32 index = *(u32 *)(table + slot * 8ull + 4);
+        return index < *(u32 *)(mgr + count_off) ? (int)index : -1;
+    }
+    return -1;
+}
+
+/* The five bottles are save values, not pouch entries: PlayerStatus.AssignableItem.BottleInfo.Bottle{A..E}
+ * .IsValid (bool: Link has it) and .BottleItem (enum: murmur3 of the content's name). */
+static const u32 bottle_valid_key[BOTTLES] = {0xf39ce410, 0x000ff6ea, 0xf63b1194, 0xb7f052ce, 0xe27b136d};
+static const u32 bottle_item_key[BOTTLES] = {0x7d48df76, 0x1edd164a, 0xb80c70a8, 0xe4c1b1fc, 0x365e1953};
+static const u32 bottle_kind_code[BOTTLE_KINDS] = {
+    0xbe69de49, 0xeaba6067, 0x049d37c1, 0xf383d6e5, 0x1c293517, 0x1e834ef8, 0x0f24e808,   /* Empty .. Letter */
+    0xcdc21471, 0x02084f9e, 0x74d62ecb, 0x6f49e357, 0x73356827, 0xeef6e4b0};              /* BigPoe .. HalfMilk */
+
+static int bottle_ptrs(int slot, u8 **valid, u32 **item)
+{
+    u64 gh = *(u64 *)(g_base + OFF_GD_HOLDER);
+    u64 gd = gh ? *(u64 *)gh : 0;
+    if (!gd || !*(u64 *)(gd + 24) || !*(u64 *)(gd + 0x258)) return 0;
+    int b = gd_index(gd, 32, 44, 16, bottle_valid_key[slot]);
+    int e = gd_index(gd, 0x260, 0x26c, 0x250, bottle_item_key[slot]);
+    if (b < 0 || e < 0) return 0;
+    *valid = (u8 *)(*(u64 *)(gd + 24) + b * 24ull + 22);
+    *item = (u32 *)(*(u64 *)(gd + 0x258) + e * 0x38ull + 0x1c);
+    return 1;
+}
+
+/* Contents of one bottle: -1 not owned (or unreadable), BOTTLE_KINDS for a value we do not know. */
+static int bottle_read(int slot)
+{
+    u8 *valid;
+    u32 *item;
+    if (!bottle_ptrs(slot, &valid, &item) || !*valid) return -1;
+    for (int k = 0; k < BOTTLE_KINDS; k++) if (bottle_kind_code[k] == *item) return k;
+    return BOTTLE_KINDS;
+}
+
+/* kind 0..12 fills the bottle (giving it to Link if need be); BOTTLE_KINDS takes it away. */
+static void bottle_write(int slot, int kind)
+{
+    u8 *valid;
+    u32 *item;
+    if (!bottle_ptrs(slot, &valid, &item)) { dbg("[wayfarer] bottle: save values not found\n"); return; }
+    int keep = kind < BOTTLE_KINDS;
+    *item = bottle_kind_code[keep ? kind : 0];
+    *valid = (u8)keep;
+    dbgx(keep ? "bottle filled, slot" : "bottle removed, slot", (u64)slot);
+    g_icnt_dirty = 1;
+}
+
+static int bottle_count(void)
+{
+    u8 *valid;
+    u32 *item;
+    int n = 0;
+    for (int i = 0; i < BOTTLES; i++) {
+        if (!bottle_ptrs(i, &valid, &item)) return -1;
+        n += *valid != 0;
+    }
+    return n;
+}
+
 static int item_count_of(int item)
 {
+    if (item == ITEM_BOTTLE) return bottle_count();
     const char *name = nth(item_pouch, item);
     char alias[64];
     int n = pouch_count_name(name);
@@ -97,9 +170,6 @@ static int item_count_of(int item)
     return n > m ? n : m;
 }
 
-static u32 g_icnt_tick;
-static volatile int g_icnt_dirty;
-
 static void refresh_counts(void)
 {
     if (!game_ready()) return;
@@ -107,11 +177,23 @@ static void refresh_counts(void)
         int c = item_count_of(i);
         if (c != g_icount[i]) { g_icount[i] = c; g_gen++; }
     }
+    for (int i = 0; i < BOTTLES; i++) {
+        int k = bottle_read(i);
+        if (k == g_bottle[i]) continue;
+        g_bottle[i] = k;
+        g_gen++;
+        dbgx("bottle slot", (u64)i);
+        dbgx("  holds (14 = none)", (u64)(k < 0 ? 14 : k));
+    }
 }
 
 /* op 200: unlock (add one) or relock (remove all); op 0..127: add op - 64. */
 static void item_edit(int item, int op)
 {
+    if (item >= BOTTLE_ITEM && item < BOTTLE_ITEM + BOTTLES) {
+        if (op <= BOTTLE_KINDS) bottle_write(item - BOTTLE_ITEM, op);
+        return;
+    }
     if (item < 0 || item >= ITEM_COUNT) return;
     const char *name = nth(item_pouch, item);
     char alias[64];
@@ -121,6 +203,13 @@ static void item_edit(int item, int op)
     if (op == 200) delta = have > 0 ? -have : 1;
     else if (op < 128) delta = op - 64;
     if (!delta || have < 0) return;
+    if (item == ITEM_BOTTLE) {   /* add fills the first missing bottle, remove takes the last one */
+        for (int k = 0; k < BOTTLES && delta > 0; k++)
+            if (bottle_read(k) < 0) { bottle_write(k, 0); delta--; }
+        for (int k = BOTTLES - 1; k >= 0 && delta < 0; k--)
+            if (bottle_read(k) >= 0) { bottle_write(k, BOTTLE_KINDS); delta++; }
+        return;
+    }
     if (is_mask && delta > 0) {   /* give back whichever mask is in the slot first */
         for (int i = 0; i < ITEM_COUNT; i++) {
             const char *on = nth(item_pouch, i);

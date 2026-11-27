@@ -518,6 +518,12 @@ static void scrollbar(int x, int y, int h, int at, int n)
 /* One hint in the footer: a round button glyph per key, then a label. Returns where the next hint starts. */
 static int hint(int x, const char *keys, const char *label)
 {
+    if (keys[0] == 'Z') {   /* a shoulder trigger: one wide plate */
+        plate((float)x, 282.0f, 24, 15, 5.0f);
+        text_c(3, x + 12, 579, keys, EDGE);
+        x += 28;
+        keys = "";
+    }
     for (; *keys; keys++) {
         char s[2] = {*keys, 0};
         plate((float)x, 282.0f, 15, 15, 7.5f);
@@ -597,6 +603,44 @@ static void paint_panel(void)
             }
         }
         text(1, 48, 530, row_desc(moves * TAB_ROWS + cur), DESC, 255);
+    } else if (g_tab == TAB_ITEMS && g_bsub) {
+        for (int i = 0; i < BOTTLES; i++) {
+            int y = 104 + i * 29, k = g_bottle[i];
+            if (i == g_bslot) {
+                if (g_bsub == 1) sel_box(46.0f, (float)y, 168, 28);
+                else rr(46, (float)y, 168, 28, 4, 0, WOOD, WOOD, 45);
+            }
+            g_icon_am = k < 0 ? 82 : 255;
+            draw_icon(52, y + 2, 24, ICON_BOTTLE_EMPTY + (k >= 0 && k < BOTTLE_KINDS ? k : 0));
+            g_icon_am = 255;
+            text_fit(82, 2 * y + 28, 128, k < 0 ? "No bottle" : k < BOTTLE_KINDS ? nth(bottle_blob, k) : "Unknown",
+                     k < 0 ? DESC : INK);
+        }
+        fill(223, 104, 1, 147, BRASS, 150);
+        for (int k = 0; k < BOTTLE_KINDS; k++) {
+            int x = 235 + (k % 5) * 52, y = 106 + (k / 5) * 49;
+            float fx = (float)x, fy = (float)y;
+            rr(fx, fy + 1, 46, 45, 4, 0, 0xfff4d6, 0xfff4d6, 150);
+            if (g_bsub == 2 && k == g_bsel) {
+                rr(fx, fy, 46, 45, 4, 0, 0xffe9a8, AMB0, 230);
+                rr(fx - 2, fy - 2, 50, 49, 6, 2.5f, AMB0, AMB1, 255);
+                rr(fx - 2.5f, fy - 2.5f, 51, 50, 6.5f, 1.0f, EDGE, EDGE, 255);
+            } else {
+                int held = g_bottle[g_bslot] == k;
+                rr(fx, fy, 46, 45, 4, 0, WOOD, WOOD, held ? 110 : 52);
+                rr(fx, fy, 46, 45, 4, 1.5f, 0x7a6234, 0x7a6234, 255);
+            }
+            draw_icon(x + 4, y + 3, 38, ICON_BOTTLE_EMPTY + k);
+        }
+        {
+            char ln[16];
+            int q = 0, k = g_bsub == 2 ? g_bsel : g_bottle[g_bslot];
+            for (const char *w = "Bottle "; *w; ) ln[q++] = *w++;
+            ln[q++] = (char)('1' + g_bslot);
+            ln[q] = 0;
+            text(0, 48, 530, ln, INK, 255);
+            text_r(0, 492, 530, k < 0 ? "No bottle" : k < BOTTLE_KINDS ? nth(bottle_blob, k) : "Unknown", k < 0 ? DESC : GREEN);
+        }
     } else if (g_tab == TAB_ITEMS) {
         int top = g_isel / 12 - 1, rows = (ITEM_COUNT + 11) / 12;
         if (top > rows - 4) top = rows - 4;
@@ -720,10 +764,14 @@ static void paint_panel(void)
     fill(46, 277, 448, 1, BRASS, 204);
     {
         int x = 48;
-        x = hint(x, "A", g_tab == TAB_TELEPORT ? (g_tsub ? "Go" : "Choose spot") : g_tab == TAB_ITEMS ? "Toggle" : "Select");
-        if (g_tab == TAB_ITEMS && ITEM_IS_QTY(g_isel)) { x = hint(x, "X", "Increase"); x = hint(x, "Y", "Decrease"); }
+        int pick = g_tab == TAB_ITEMS ? g_bsub : 0;
+        x = hint(x, "A", g_tab == TAB_TELEPORT ? (g_tsub ? "Go" : "Choose spot") : pick == 1 ? "Contents" :
+                 pick == 2 ? "Fill" : g_tab == TAB_ITEMS ? "Toggle" : "Select");
+        if (pick == 1) x = hint(x, "Y", "Remove");
+        if (g_tab == TAB_ITEMS && !pick && ITEM_IS_QTY(g_isel)) { x = hint(x, "X", "Increase"); x = hint(x, "Y", "Decrease"); }
+        if (g_tab == TAB_ITEMS && !pick && g_isel == ITEM_BOTTLE) x = hint(x, "ZR", "Contents");
         if (g_tab == TAB_TELEPORT && !g_tsub) { x = hint(x, "X", "Favorite"); x = hint(x, "Y", "Sort"); }
-        x = hint(x, "B", g_tab == TAB_TELEPORT && g_tsub ? "Back" : "Close");
+        x = hint(x, "B", (g_tab == TAB_TELEPORT && g_tsub) || pick ? "Back" : "Close");
         (void)x;
     }
 

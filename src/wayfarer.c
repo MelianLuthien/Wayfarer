@@ -188,6 +188,12 @@ static const char wdescs_blob[] =
 static const u8 world_what[6] = {101, 102, 105, 100, 104, 106};
 #include "items.h"
 #define WORLD_ROWS 6
+#define ITEM_BOTTLE 33        /* "Empty Bottle": stands for all five bottles */
+#define BOTTLES 5
+#define BOTTLE_KINDS 13       /* contents, in the order of the game's list and of the bottle icons */
+#define BOTTLE_ITEM 200       /* inventory-edit "items" 200..204 set one bottle */
+static const char bottle_blob[] =
+    "Empty\0Red Potion\0Green Potion\0Blue Potion\0Blue Fire\0Fish\0Ruto's Letter\0Big Poe\0Poe\0Bugs\0Fairy\0Milk\0Half Milk";
 
 static const char *nth(const char *blob, int i)
 {
@@ -219,6 +225,12 @@ static volatile int g_frozen;    /* Freeze World: keep the game paused with the 
 static volatile int g_marked;   /* 1 once a position is saved (the World tab shows a green gem) */
 static volatile int g_hour = 12; /* hour chosen on the World tab */
 static volatile int g_isel;      /* selected inventory item */
+static u32 g_icnt_tick;          /* the game thread recounts the pouch every so often */
+static volatile int g_icnt_dirty;   /* ... or at once */
+static volatile int g_bsub;      /* bottle picker: 0 closed, 1 choosing the bottle, 2 choosing its contents */
+static volatile int g_bslot;     /* the bottle, 0..4 */
+static volatile int g_bsel;      /* the contents under the cursor */
+static volatile int g_bottle[BOTTLES] = {-1, -1, -1, -1, -1};   /* contents, -1 not owned, BOTTLE_KINDS unknown */
 volatile int g_world_req;        /* 1 time, 2 mark, 3 return, 4 age, 6 last location: served on the game thread */
 volatile int g_item_req;         /* (item * 256 + op) + 1: served on the game thread */
 static volatile int g_icount[ITEM_COUNT];   /* what the pouch holds, refreshed while the Items tab is open */
@@ -236,7 +248,7 @@ static volatile int g_msel;      /* selected Movement row */
 static volatile int g_stk[4];    /* raw sticks: left x, y, right x, y (before the game sees them) */
 static volatile u64 g_held;      /* raw buttons held */
 
-enum { B_A = 0, B_B = 1, B_X = 2, B_Y = 3, B_R3 = 5, B_L = 6, B_R = 7, B_LEFT = 12, B_UP = 13, B_RIGHT = 14, B_DOWN = 15 };
+enum { B_A = 0, B_B = 1, B_X = 2, B_Y = 3, B_R3 = 5, B_L = 6, B_R = 7, B_ZR = 9, B_LEFT = 12, B_UP = 13, B_RIGHT = 14, B_DOWN = 15 };
 #define BIT(n) (1ull << (n))
 
 static void menu_input_inner(u64 e);
@@ -428,6 +440,31 @@ static int step_value(int what)
     return g_step[((what - 61) >> 1) & 3] & 3;   /* rows 61, 63, 65, 67 */
 }
 
+/* The bottle picker: the five bottles on the left, what to put in the chosen one on the right (5 a row). */
+static void bottle_input(u64 e)
+{
+    if (g_bsub == 1) {
+        if (e & (BIT(B_B) | BIT(B_LEFT))) g_bsub = 0;
+        if (e & BIT(B_UP)) g_bslot = (g_bslot + BOTTLES - 1) % BOTTLES;
+        if (e & BIT(B_DOWN)) g_bslot = (g_bslot + 1) % BOTTLES;
+        if (e & BIT(B_Y)) request(1000 + (BOTTLE_ITEM + g_bslot) * 256 + BOTTLE_KINDS);   /* take it away */
+        else if (e & (BIT(B_A) | BIT(B_RIGHT))) {
+            int k = g_bottle[g_bslot];
+            g_bsel = k >= 0 && k < BOTTLE_KINDS ? k : 0;
+            g_bsub = 2;
+        }
+        return;
+    }
+    int s = g_bsel;
+    if ((e & BIT(B_B)) || ((e & BIT(B_LEFT)) && s % 5 == 0)) { g_bsub = 1; return; }
+    if (e & BIT(B_LEFT)) s--;
+    if ((e & BIT(B_RIGHT)) && s % 5 < 4 && s + 1 < BOTTLE_KINDS) s++;
+    if ((e & BIT(B_UP)) && s >= 5) s -= 5;
+    if ((e & BIT(B_DOWN)) && s / 5 < (BOTTLE_KINDS - 1) / 5) s = s + 5 < BOTTLE_KINDS ? s + 5 : BOTTLE_KINDS - 1;
+    g_bsel = s;
+    if (e & BIT(B_A)) request(1000 + (BOTTLE_ITEM + g_bslot) * 256 + s);
+}
+
 static void menu_input_inner(u64 e)
 {
     if (e & BIT(B_R3)) {
@@ -435,6 +472,7 @@ static void menu_input_inner(u64 e)
         g_open = !g_open;
         g_dlg = 0;
         g_ssel = 0;
+        g_bsub = 0;
         if (g_open && !g_fav_loaded) fav_load();
         if (g_open) dbg("[wayfarer] menu open\n"); else dbg("[wayfarer] menu closed\n");
         return;
@@ -452,6 +490,11 @@ static void menu_input_inner(u64 e)
     }
     if (e & BIT(B_L)) g_tab = (g_tab + TABS - 1) % TABS;
     if (e & BIT(B_R)) g_tab = (g_tab + 1) % TABS;
+    if (e & (BIT(B_L) | BIT(B_R))) g_bsub = 0;
+    if (g_tab == TAB_ITEMS && g_bsub) {
+        bottle_input(e);
+        return;
+    }
     if (g_tab == TAB_TELEPORT && g_tsub) {
         int n = tp_items(g_tlist[g_tsel]);
         if (e & (BIT(B_B) | BIT(B_LEFT))) g_tsub = 0;
@@ -491,6 +534,12 @@ static void menu_input_inner(u64 e)
         if ((e & BIT(B_UP)) && s >= 12) s -= 12;
         if ((e & BIT(B_DOWN)) && s + 12 < ITEM_COUNT) s += 12;
         g_isel = s;
+        if (s == ITEM_BOTTLE && (e & BIT(B_ZR))) {
+            g_bsub = 1;
+            g_bslot = 0;
+            g_icnt_dirty = 1;
+            return;
+        }
         if (e & BIT(B_A)) request(1000 + s * 256 + 200);
         if (ITEM_IS_QTY(s)) {
             if (e & BIT(B_X)) request(1000 + s * 256 + 65);
@@ -564,7 +613,7 @@ static u64 g_prev[5];       /* previous buttons per hooked input function */
 
 /* The buttons the menu reacts to, and the ones that repeat while held. */
 #define DPAD_BITS (BIT(B_LEFT) | BIT(B_UP) | BIT(B_RIGHT) | BIT(B_DOWN))
-#define MENU_BITS (DPAD_BITS | BIT(B_A) | BIT(B_B) | BIT(B_X) | BIT(B_Y) | BIT(B_R3) | BIT(B_L) | BIT(B_R))
+#define MENU_BITS (DPAD_BITS | BIT(B_A) | BIT(B_B) | BIT(B_X) | BIT(B_Y) | BIT(B_R3) | BIT(B_L) | BIT(B_R) | BIT(B_ZR))
 #define REPEAT_FIRST_MS 300
 #define REPEAT_NEXT_MS 90
 static u64 g_repeat_at[5];  /* when a held direction acts again */
