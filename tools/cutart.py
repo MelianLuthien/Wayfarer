@@ -33,7 +33,7 @@ PAD = 6
 
 # file number -> (columns, rows, names in reading order). A name of None leaves the cell empty.
 SHEETS = {
-    2: (3, 2, ["tab_player", "tab_items", "tab_world", "tab_teleport", "tag_child", "tag_adult"]),
+    2: (3, 2, ["tab_player", "tab_items", "tab_world", "tab_teleport", None, None]),   # age tags: see sheet 13
     3: (4, 3, ["row_god", "row_rupees", "row_magic", "row_items", "row_fly", "row_age", "row_time",
                "row_camera", "row_mark", "row_return", "row_info"]),
     4: (4, 3, ["sword_kokiri", "sword_master", "sword_giant", "sword_biggoron", "shield_deku",
@@ -53,9 +53,11 @@ SHEETS = {
     # the missing-five upgrades sheet (file sheet08b_upgrades2.jpg, see FILES) and the brand sheet
     12: (3, 2, ["wallet_adult", "wallet_giant", "magic_meter", "magic_extended", "double_defense", None]),
     11: (2, 1, ["brand_logo", "brand_emblem"]),
+    13: (3, 3, ["tab_move", "row_noclip", "row_onehit", "row_damage", "row_nofall", "row_jump", "row_flyspeed",
+                "tag_child", "tag_adult"]),
 }
-FILES = {12: "sheet08b_upgrades2.jpg"}
-EXTRAS = ["row_speed", "row_jump", "row_chicken", "row_star"]   # wayfarer-art/<name>.png, made by hand
+FILES = {12: "sheet08b_upgrades2.jpg", 13: "sheet13_icons.jpg"}
+EXTRAS = ["row_speed", "row_chicken", "row_star"]   # wayfarer-art/<name>.png, made by hand
 FRAME = ["frame_corner", "frame_edge", "header_cap", "header_mid"]  # sheet 1, 2 x 2, cut by quarter
 
 # Everything the menu will need that has no art yet. Each gets a placeholder tile.

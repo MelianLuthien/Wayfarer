@@ -115,6 +115,13 @@ that matches its meaning: 1 a soft pink lullaby; 2 a brown horse-themed song; 3 
 rose to its left. (This is the only image allowed to contain letters.) 2. The compass rose alone as a round
 emblem.
 
+### Sheet 13: icons for the 1.2 rows (3 columns x 3 rows)
+Same medallion as sheets 2 and 3 (attach a 3 x 3 example made from them), one bold symbol each.
+1. Two boot prints (Movement tab). 2. An arrow through a stone wall (Noclip). 3. A sword through a small skull
+(One Hit Kill). 4. A sword with upward chevrons (Damage Mult). 5. A boot landing on a cloud (No Fall Damage).
+6. An arrow shooting up from the ground (Jump Height). 7. A wing with speed lines (Flight Speed). 8. A sprout
+(child tag). 9. A full-grown tree (adult tag). Saved as `sheet13_icons.jpg`.
+
 ## 4. Fonts (not art, but needed)
 
 Pick two **free-to-embed** fonts (SIL Open Font Licence or similar) and send the files with their licences: a

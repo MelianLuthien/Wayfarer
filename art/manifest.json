@@ -81,22 +81,22 @@
  },
  {
   "name": "tag_child",
-  "sheet": 2,
-  "cell": 4,
+  "sheet": 13,
+  "cell": 7,
   "placeholder": false,
   "full_size": [
-   398,
-   396
+   257,
+   257
   ]
  },
  {
   "name": "tag_adult",
-  "sheet": 2,
-  "cell": 5,
+  "sheet": 13,
+  "cell": 8,
   "placeholder": false,
   "full_size": [
-   398,
-   396
+   258,
+   257
   ]
  },
  {
@@ -971,12 +971,12 @@
  },
  {
   "name": "row_jump",
-  "sheet": null,
-  "cell": null,
+  "sheet": 13,
+  "cell": 5,
   "placeholder": false,
   "full_size": [
-   272,
-   270
+   259,
+   256
   ]
  },
  {
@@ -1117,6 +1117,66 @@
   "full_size": [
    128,
    128
+  ]
+ },
+ {
+  "name": "tab_move",
+  "sheet": 13,
+  "cell": 0,
+  "placeholder": false,
+  "full_size": [
+   258,
+   257
+  ]
+ },
+ {
+  "name": "row_noclip",
+  "sheet": 13,
+  "cell": 1,
+  "placeholder": false,
+  "full_size": [
+   258,
+   257
+  ]
+ },
+ {
+  "name": "row_onehit",
+  "sheet": 13,
+  "cell": 2,
+  "placeholder": false,
+  "full_size": [
+   258,
+   258
+  ]
+ },
+ {
+  "name": "row_damage",
+  "sheet": 13,
+  "cell": 3,
+  "placeholder": false,
+  "full_size": [
+   258,
+   256
+  ]
+ },
+ {
+  "name": "row_nofall",
+  "sheet": 13,
+  "cell": 4,
+  "placeholder": false,
+  "full_size": [
+   257,
+   256
+  ]
+ },
+ {
+  "name": "row_flyspeed",
+  "sheet": 13,
+  "cell": 6,
+  "placeholder": false,
+  "full_size": [
+   258,
+   257
   ]
  }
 ]

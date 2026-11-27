@@ -561,7 +561,7 @@ static void paint_panel(void)
     for (int t = 0; t < TABS; t++) tab_need += 26 + text_w(0, nth(tabs_blob, t));
     int tab_pad = (414 - tab_need) / TABS, x = 63 + (414 - tab_need - tab_pad * TABS) / 2;
     for (int t = 0; t < TABS; t++) {
-        static const u8 tab_icon[TABS] = {ICON_TAB_PLAYER, ICON_ROW_SPEED, ICON_TAB_ITEMS, ICON_TAB_WORLD, ICON_TAB_TELEPORT};
+        static const u8 tab_icon[TABS] = {ICON_TAB_PLAYER, ICON_TAB_MOVE, ICON_TAB_ITEMS, ICON_TAB_WORLD, ICON_TAB_TELEPORT};
         const char *name = nth(tabs_blob, t);
         int w = 26 + text_w(0, name) + tab_pad, in = x + tab_pad / 2;
         if (t == g_tab) plate((float)x, 64, (float)w, 28, 14);
@@ -572,8 +572,8 @@ static void paint_panel(void)
     fill(46, 98, 448, 1, BRASS, 204);
 
     if (g_tab == TAB_PLAYER || g_tab == TAB_MOVES) {
-        static const u8 row_icon[2 * TAB_ROWS] = {ICON_ROW_GOD, ICON_ROW_MAGIC, ICON_ROW_RUPEES, ICON_ROW_ITEMS, ICON_SWORD_MASTER, ICON_SWORD_BIGGORON, ICON_ROW_AGE,
-                                                  ICON_ROW_CHICKEN, ICON_BOOTS_HOVER, ICON_ROW_FLY, ICON_LENS, ICON_ROW_SPEED, ICON_ROW_JUMP, ICON_ROW_FLY};
+        static const u8 row_icon[2 * TAB_ROWS] = {ICON_ROW_GOD, ICON_ROW_MAGIC, ICON_ROW_RUPEES, ICON_ROW_ITEMS, ICON_ROW_ONEHIT, ICON_ROW_DAMAGE, ICON_ROW_AGE,
+                                                  ICON_ROW_CHICKEN, ICON_ROW_NOFALL, ICON_ROW_FLY, ICON_ROW_NOCLIP, ICON_ROW_SPEED, ICON_ROW_JUMP, ICON_ROW_FLYSPEED};
         int moves = g_tab == TAB_MOVES, cur = moves ? g_msel : g_sel;
         heading(46, 220, moves ? "Falling and walls" : "Protection and supplies");
         heading(274, 220, moves ? "Speed and height" : "Combat and form");
