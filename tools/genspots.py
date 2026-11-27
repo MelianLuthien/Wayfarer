@@ -17,6 +17,10 @@ LAKE = {"LakeHylia_FromGerudoValley", "ZoraLakeHylia_FromZoraDomain", "MiniGame_
         "WaterSerenade", "OutsideOfWaterTemple"}
 # Left out: arriving there walks Link straight back out of the map, or into guards.
 SKIP = {"GerudoValley_FromLakeHylia", "GerudoFortress_FromGerudoTrainingGround"}
+# Left out: where a minigame puts Link back when it restarts. Arriving from elsewhere leaves a black
+# screen and the arrival event never ends (seen with the bowling alley), so only a restart helps.
+SKIP |= {"BombchuBowlingStartPos", "HitTargetStartPos", "MiniGameChoiceTreasureRestartPos",
+         "MiniGame_Fishing_PlayerStart", "MiniGame_Diving_PlayerStart", "FindCuccoStartPos"}
 # Boot event for a start position we had none for before.
 DEFAULT_BOOT = "Dm_SY_BancChangeArrive"
 

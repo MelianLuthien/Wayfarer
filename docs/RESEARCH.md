@@ -112,6 +112,9 @@ Cheat Menu (fxbii.dev).
   `0x830`). The request has the amount at `+0` and the cause at `+0x14` (4 = fall); the actor is at `state+8`.
 - Arrival spots: `tools/genspots.py` builds `src/spots.h` from the destination registry of Fast Travel (Clay
   Mullis, MIT). A spot with no known boot event uses `Dm_SY_BancChangeArrive`.
+- Minigame restart positions must not be used as arrival spots: `BombchuBowlingStartPos` gave a black screen, the
+  request was accepted (result 1) and every later one was refused (result 0) until the game was restarted. The
+  other positions of that kind are left out for the same reason, without having been tried.
 
 ## Stage 2 implementation (untested until the user runs it)
 
