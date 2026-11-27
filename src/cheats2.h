@@ -200,7 +200,8 @@ static void item_edit(int item, int op)
     int is_mask = mask_alias(name, alias);
     int have = item_count_of(item);
     int delta = 0;
-    if (op == 200) delta = have > 0 ? -have : 1;
+    if (item == ITEM_BOTTLE && op == 200) delta = have < BOTTLES ? 1 : -have;   /* 1, 2, 3, 4, 5, none, ... */
+    else if (op == 200) delta = have > 0 ? -have : 1;
     else if (op < 128) delta = op - 64;
     if (!delta || have < 0) return;
     if (item == ITEM_BOTTLE) {   /* add fills the first missing bottle, remove takes the last one */

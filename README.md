@@ -64,9 +64,9 @@ The refills only top you up to what you already have: 30 bombs in a 30-bomb bag,
 
 ### Items
 
-Every item in the game, as an icon grid: swords, shields, tunics, boots, bows and bags, the three Gifts (**Improved Spin**, **Doubled Magic**, **Halved Damage**), spiritual stones, medallions, all twelve songs, the **Echo Gem**, the **Gerudo Pass** and Gold Skulltula Tokens. Press **A** to give or take an item, and **X** / **Y** to raise or lower the amount of anything that has a quantity.
+Every item in the game, as an icon grid: swords, shields, tunics, boots, bows and bags, the three Gifts (**Improved Spin**, **Doubled Magic**, **Halved Damage**), spiritual stones, medallions, all twelve songs, the **Echo Gem**, the **Gerudo Pass** and Gold Skulltula Tokens. Press **A** to give or take an item, and **X** / **Y** to raise or lower the amount of anything that has a quantity (hold for a second to keep going).
 
-**Bottles:** the Empty Bottle slot stands for all five. Its number is how many you own. Press **ZR** on it to pick a bottle and choose what is inside: nothing, the three potions, Blue Fire, a fish, Ruto's Letter, a Big Poe, a Poe, bugs, a fairy, milk or half milk. **Y** takes a bottle away, and filling a missing one gives it to you.
+**Bottles:** the Empty Bottle slot stands for all five. Its number is how many you own; **A** cycles it through 1 to 5 and back to none. Press **Y** on it to pick a bottle and choose what is inside: nothing, the three potions, Blue Fire, a fish, Ruto's Letter, a Big Poe, a Poe, bugs, a fairy, milk or half milk. In the list of bottles, **X** takes one away, and filling a missing one gives it to you.
 
 ### World
 
@@ -110,7 +110,7 @@ You need the game (title ID `0400486024DEC000`, version **1.1.1**, build ID `E0F
 | **B** | Close the menu (in a list of spots, go back) |
 | **L / R** | Previous / next tab |
 | **X / Y** | Items: more / less. Teleport: favorite / sort |
-| **ZR** | Items: open the bottle contents, with the bottle selected |
+| **Y** on the bottle | Items: open the bottle contents |
 
 The first time you switch a cheat on in a session, Wayfarer warns that cheats are experimental. Press **A** to accept.
 

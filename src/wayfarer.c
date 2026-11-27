@@ -192,6 +192,8 @@ static const u8 world_what[6] = {101, 102, 105, 100, 104, 106};
 #define BOTTLES 5
 #define BOTTLE_KINDS 13       /* contents, in the order of the game's list and of the bottle icons */
 #define BOTTLE_ITEM 200       /* inventory-edit "items" 200..204 set one bottle */
+/* X / Y change the amount; the bottles are cycled with A instead, and Y opens their contents. */
+#define ITEM_HAS_XY(i) (ITEM_IS_QTY(i) && (i) != ITEM_BOTTLE)
 static const char bottle_blob[] =
     "Empty\0Red Potion\0Green Potion\0Blue Potion\0Blue Fire\0Fish\0Ruto's Letter\0Big Poe\0Poe\0Bugs\0Fairy\0Milk\0Half Milk";
 
@@ -248,7 +250,7 @@ static volatile int g_msel;      /* selected Movement row */
 static volatile int g_stk[4];    /* raw sticks: left x, y, right x, y (before the game sees them) */
 static volatile u64 g_held;      /* raw buttons held */
 
-enum { B_A = 0, B_B = 1, B_X = 2, B_Y = 3, B_R3 = 5, B_L = 6, B_R = 7, B_ZR = 9, B_LEFT = 12, B_UP = 13, B_RIGHT = 14, B_DOWN = 15 };
+enum { B_A = 0, B_B = 1, B_X = 2, B_Y = 3, B_R3 = 5, B_L = 6, B_R = 7, B_LEFT = 12, B_UP = 13, B_RIGHT = 14, B_DOWN = 15 };
 #define BIT(n) (1ull << (n))
 
 static void menu_input_inner(u64 e);
@@ -438,7 +440,7 @@ static void bottle_input(u64 e)
         if (e & (BIT(B_B) | BIT(B_LEFT))) g_bsub = 0;
         if (e & BIT(B_UP)) g_bslot = (g_bslot + BOTTLES - 1) % BOTTLES;
         if (e & BIT(B_DOWN)) g_bslot = (g_bslot + 1) % BOTTLES;
-        if (e & BIT(B_Y)) request(1000 + (BOTTLE_ITEM + g_bslot) * 256 + BOTTLE_KINDS);   /* take it away */
+        if (e & BIT(B_X)) request(1000 + (BOTTLE_ITEM + g_bslot) * 256 + BOTTLE_KINDS);   /* take it away */
         else if (e & (BIT(B_A) | BIT(B_RIGHT))) {
             int k = g_bottle[g_bslot];
             g_bsel = k >= 0 && k < BOTTLE_KINDS ? k : 0;
@@ -454,6 +456,24 @@ static void bottle_input(u64 e)
     if ((e & BIT(B_DOWN)) && s / 5 < (BOTTLE_KINDS - 1) / 5) s = s + 5 < BOTTLE_KINDS ? s + 5 : BOTTLE_KINDS - 1;
     g_bsel = s;
     if (e & BIT(B_A)) request(1000 + (BOTTLE_ITEM + g_bslot) * 256 + s);
+}
+
+/* Holding X or Y on an item with an amount repeats it: nothing for a second, then a step every tenth. */
+#define HOLD_FIRST_MS 1000
+#define HOLD_NEXT_MS 100
+static u64 g_hold_at[5];
+
+/* e: the buttons just pressed, b: those down, on input reader idx. Returns e plus any repeat that is due. */
+static u64 hold_repeat(u64 e, u64 b, u64 now, u64 idx)
+{
+    u64 xy = BIT(B_X) | BIT(B_Y);
+    /* a new press, or moving the cursor, starts the wait again */
+    if (e & (xy | BIT(B_LEFT) | BIT(B_UP) | BIT(B_RIGHT) | BIT(B_DOWN))) g_hold_at[idx] = now + HOLD_FIRST_MS;
+    else if ((b & xy) && g_open && !g_dlg && g_tab == TAB_ITEMS && !g_bsub && ITEM_HAS_XY(g_isel) && now >= g_hold_at[idx]) {
+        g_hold_at[idx] = now + HOLD_NEXT_MS;
+        e |= b & xy;
+    }
+    return e;
 }
 
 static void menu_input_inner(u64 e)
@@ -525,14 +545,14 @@ static void menu_input_inner(u64 e)
         if ((e & BIT(B_UP)) && s >= 12) s -= 12;
         if ((e & BIT(B_DOWN)) && s + 12 < ITEM_COUNT) s += 12;
         g_isel = s;
-        if (s == ITEM_BOTTLE && (e & BIT(B_ZR))) {
+        if (s == ITEM_BOTTLE && (e & BIT(B_Y))) {
             g_bsub = 1;
             g_bslot = 0;
             g_icnt_dirty = 1;
             return;
         }
         if (e & BIT(B_A)) request(1000 + s * 256 + 200);
-        if (ITEM_IS_QTY(s)) {
+        if (ITEM_HAS_XY(s)) {
             if (e & BIT(B_X)) request(1000 + s * 256 + 65);
             if (e & BIT(B_Y)) request(1000 + s * 256 + 63);
         }
@@ -603,7 +623,7 @@ static u64 g_prev[5];       /* previous buttons per hooked input function */
 
 /* The buttons the menu reacts to, and the ones that repeat while held. */
 #define DPAD_BITS (BIT(B_LEFT) | BIT(B_UP) | BIT(B_RIGHT) | BIT(B_DOWN))
-#define MENU_BITS (DPAD_BITS | BIT(B_A) | BIT(B_B) | BIT(B_X) | BIT(B_Y) | BIT(B_R3) | BIT(B_L) | BIT(B_R) | BIT(B_ZR))
+#define MENU_BITS (DPAD_BITS | BIT(B_A) | BIT(B_B) | BIT(B_X) | BIT(B_Y) | BIT(B_R3) | BIT(B_L) | BIT(B_R))
 #define REPEAT_FIRST_MS 300
 #define REPEAT_NEXT_MS 90
 static u64 g_repeat_at[5];  /* when a held direction acts again */
@@ -638,6 +658,7 @@ long wf_npad(void *out, int count, const u32 *id, u64 fn_off, u64 idx)
                 g_repeat_at[idx] = now_ms() + REPEAT_NEXT_MS;
                 e |= b & DPAD_BITS;
             }
+            e = hold_repeat(e, b, now_ms(), idx);
             if (e & MENU_BITS) menu_input(e);
         } else {
             g_prev[idx] = 0;

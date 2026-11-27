@@ -518,12 +518,6 @@ static void scrollbar(int x, int y, int h, int at, int n)
 /* One hint in the footer: a round button glyph per key, then a label. Returns where the next hint starts. */
 static int hint(int x, const char *keys, const char *label)
 {
-    if (keys[0] == 'Z') {   /* a shoulder trigger: one wide plate */
-        plate((float)x, 282.0f, 24, 15, 5.0f);
-        text_c(3, x + 12, 579, keys, EDGE);
-        x += 28;
-        keys = "";
-    }
     for (; *keys; keys++) {
         char s[2] = {*keys, 0};
         plate((float)x, 282.0f, 15, 15, 7.5f);
@@ -766,10 +760,10 @@ static void paint_panel(void)
         int x = 48;
         int pick = g_tab == TAB_ITEMS ? g_bsub : 0;
         x = hint(x, "A", g_tab == TAB_TELEPORT ? (g_tsub ? "Go" : "Choose spot") : pick == 1 ? "Contents" :
-                 pick == 2 ? "Fill" : g_tab == TAB_ITEMS ? "Toggle" : "Select");
-        if (pick == 1) x = hint(x, "Y", "Remove");
-        if (g_tab == TAB_ITEMS && !pick && ITEM_IS_QTY(g_isel)) { x = hint(x, "X", "Increase"); x = hint(x, "Y", "Decrease"); }
-        if (g_tab == TAB_ITEMS && !pick && g_isel == ITEM_BOTTLE) x = hint(x, "ZR", "Contents");
+                 pick == 2 ? "Fill" : g_tab == TAB_ITEMS ? (g_isel == ITEM_BOTTLE ? "How many" : "Toggle") : "Select");
+        if (pick == 1) x = hint(x, "X", "Remove");
+        if (g_tab == TAB_ITEMS && !pick && ITEM_HAS_XY(g_isel)) { x = hint(x, "X", "Increase"); x = hint(x, "Y", "Decrease"); }
+        if (g_tab == TAB_ITEMS && !pick && g_isel == ITEM_BOTTLE) x = hint(x, "Y", "Contents");
         if (g_tab == TAB_TELEPORT && !g_tsub) { x = hint(x, "X", "Favorite"); x = hint(x, "Y", "Sort"); }
         x = hint(x, "B", (g_tab == TAB_TELEPORT && g_tsub) || pick ? "Back" : "Close");
         (void)x;
