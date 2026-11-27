@@ -225,10 +225,10 @@ static int ev_arg(u8 *arg, const char *name, u32 type, u64 value)
     return 1;
 }
 
-static int do_teleport(u64 link_actor, int idx)
+/* Asks the game to go to map `banc`, start position `start`, with arrival event `boot`. */
+static int do_travel(u64 link_actor, const char *banc, const char *start, const char *boot)
 {
     u64 b = g_base;
-    if (idx < 0 || idx >= TP_COUNT) return 0;
     u64 now = now_ms();
     if (g_tp_last_ms && now - g_tp_last_ms < 8000) { dbg("[wayfarer] teleport ignored: a request is still in progress\n"); return 0; }
     u64 gh = *(u64 *)(b + OFF_GD_HOLDER), eh = *(u64 *)(b + OFF_EV_HOLDER);
@@ -237,13 +237,6 @@ static int do_teleport(u64 link_actor, int idx)
     if (((FnEvent)(b + FN_EVENT))(em, 0)) { dbg("[wayfarer] teleport waits: an event is playing\n"); return 0; }
     u8 loading = 0;
     if (((FnBoolGet)(b + FN_BOOL2))(gd, &loading, H_LOADING) && loading) { dbg("[wayfarer] teleport ignored: a map is loading\n"); return 0; }
-    u64 child_word = 1;
-    if (!((FnBoolGet)(b + FN_BOOL2))(gd, (u8 *)&child_word, H_CHILD)) child_word = 1;
-    int child = (child_word & 1) != 0;
-
-    int base_i = idx * 6 + (child ? 0 : 3);
-    const char *banc = nth(tp_dest, base_i), *start = nth(tp_dest, base_i + 1), *boot = nth(tp_dest, base_i + 2);
-    if (!*banc) { dbg("[wayfarer] teleport: that place does not exist for this age\n"); return 0; }
     if (!cpy(g_tp_str[0], banc, 128) || !cpy(g_tp_str[1], start, 128) || !cpy(g_tp_str[2], boot, 128)) return 0;
 
     u8 *arg = g_tp_arg;
@@ -267,13 +260,70 @@ static int do_teleport(u64 link_actor, int idx)
         ((FnRelLink)(b + FN_REL_LINK))(l);
     }
     g_tp_last_ms = now;
-    dbgx(ok ? "teleport requested, destination" : "teleport request could not be built, destination", (u64)idx);
+    dbg(ok ? "[wayfarer] teleport requested\n" : "[wayfarer] teleport request could not be built\n");
     dbgx("teleport request result", result);
     return ok;
 }
 
+/* Link's age as the game data says; child when unknown. */
+static int link_is_child(void)
+{
+    u64 gh = *(u64 *)(g_base + OFF_GD_HOLDER);
+    void *gd = gh ? *(void **)gh : 0;
+    u64 word = 1;
+    if (!gd || !((FnBoolGet)(g_base + FN_BOOL2))(gd, (u8 *)&word, H_CHILD)) return 1;
+    return (word & 1) != 0;
+}
+
+/* Travel to a place (its usual entrance). */
+static int do_teleport(u64 link_actor, int idx)
+{
+    if (idx < 0 || idx >= TP_COUNT) return 0;
+    int base_i = idx * 6 + (link_is_child() ? 0 : 3);
+    const char *banc = nth(tp_dest, base_i), *start = nth(tp_dest, base_i + 1), *boot = nth(tp_dest, base_i + 2);
+    if (!*banc) { dbg("[wayfarer] teleport: that place does not exist for this age\n"); return 0; }
+    dbgx("teleport to place", (u64)idx);
+    return do_travel(link_actor, banc, start, boot);
+}
+
+/* Travel to one named arrival spot. */
+static int do_teleport_spot(u64 link_actor, int s)
+{
+    if (s < 0 || s >= SPOT_COUNT) return 0;
+    dbgx("teleport to spot", (u64)s);
+    return do_travel(link_actor, nth(spot_dest, s * 3), nth(spot_dest, s * 3 + 1), nth(spot_dest, s * 3 + 2));
+}
+
 #include "cheats2.h"
 #include "cheats3.h"
+
+/* While our pause holds, Link's update does not run, so the menu's own work is served from the
+ * controller hook: item edits, the counts on the Items tab, and saving a position. Everything else
+ * closes the menu first. */
+static void paused_step(void)
+{
+    if (now_ms() - g_link_tick < 100 || !g_link_a) return;   /* Link's update may still be running */
+    if (g_world_req == 2) { g_world_req = 0; do_mark(g_link_a); g_gen++; }
+    if (g_item_req) {
+        int r = __atomic_exchange_n(&g_item_req, 0, __ATOMIC_SEQ_CST) - 1;
+        if (game_ready()) item_edit(r >> 8, r & 255);
+    }
+    if (g_tab == 1 && (++g_icnt_tick % 20 == 0 || g_icnt_dirty)) { g_icnt_dirty = 0; refresh_counts(); }
+}
+
+#define FN_FALL_DAMAGE  0x4858d0ull    /* (fall state, definition, request): queues the damage of a landing */
+
+/* Replaces the landing code's call to that function. The request holds the amount at +0 and the
+ * cause at +0x14 (4 = fall). Only Link's own falls are dropped. */
+void wf_fall(u64 state, u64 definition, void *request)
+{
+    if (g_cheat[7] && state && request && *(const u32 *)((const u8 *)request + 0x14) == 4 &&
+        *(const u64 *)(state + 8) == g_link_a) {
+        dbg("[wayfarer] fall damage dropped\n");
+        return;
+    }
+    ((void (*)(u64, u64, void *))(g_base + FN_FALL_DAMAGE))(state, definition, request);
+}
 
 /* Called from the player actor's update (owner = its owner object). */
 void wf_actor_pre(void *owner)
@@ -308,7 +358,12 @@ void wf_actor_pre(void *owner)
 
     if (g_tp_req) {
         int req = __atomic_exchange_n(&g_tp_req, 0, __ATOMIC_SEQ_CST);
-        if (req) do_teleport(a, req - 1);
+        if (req) {
+            BackSpot from;
+            int have = back_capture(a, &from);
+            int ok = req > TP_SPOT ? do_teleport_spot(a, req - TP_SPOT - 1) : do_teleport(a, req - 1);
+            if (ok && have) { g_back = from; g_has_back = 1; g_back_phase = 0; }
+        }
     }
 
     if (g_world_req) {
@@ -317,11 +372,15 @@ void wf_actor_pre(void *owner)
         else if (r == 2) do_mark(a);
         else if (r == 3) do_return(a);
         else if (r == 4) do_age(a);
+        else if (r == 6) do_back(a);
     }
     if (g_item_req) {
         int r = __atomic_exchange_n(&g_item_req, 0, __ATOMIC_SEQ_CST) - 1;
         if (game_ready()) item_edit(r >> 8, r & 255);
     }
+    back_step(a);
+    static u32 age_tick;
+    if (++age_tick % 15 == 0) g_child_now = link_is_child();
     if (g_cheat[4]) flight_step(a);
     else if (g_speed || g_jump || g_cheat[6]) speed_step(a);
     else g_fl_actor = g_sp_actor = 0;

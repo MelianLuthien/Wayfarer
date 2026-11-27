@@ -99,6 +99,20 @@ module object offset pointing at reserved bss (rtld writes there). Lichii's log 
 
 Teleport logic derives from Hookshot (GPL-3.0). Wayfarer is therefore GPL-3.0.
 
+## 1.2: pause, fall damage, arrival spots (untested until the user runs it)
+
+Offsets are main memory offsets, checked by disassembly; the starting points came from research in Hyrule
+Cheat Menu (fxbii.dev).
+
+- Pause: `request_pause` `0xAFB980` and `release_pause` `0xAFBA70` take a manager and a pause hash. Entries are
+  reference counted; request returns nonzero only for the first holder, release never goes below zero. Hash
+  `0xB5B0A658` ("GameOverPause") stops actors, physics and timers, not the music. Link's update stops too, so
+  work that must happen with the menu open runs from the controller hook (`paused_step`).
+- Fall damage: queued by `0x4858D0`; its only airborne-to-ground call is `0x482A54` (IPS `0x482B54`, bridge slot
+  `0x830`). The request has the amount at `+0` and the cause at `+0x14` (4 = fall); the actor is at `state+8`.
+- Arrival spots: `tools/genspots.py` builds `src/spots.h` from the destination registry of Fast Travel (Clay
+  Mullis, MIT). A spot with no known boot event uses `Dm_SY_BancChangeArrive`.
+
 ## Stage 2 implementation (untested until the user runs it)
 
 - Loader hook (slot 0x828) runs the game's NVN loader, resolves 31 NVN procs, checks that the game's four

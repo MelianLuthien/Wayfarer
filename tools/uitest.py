@@ -94,7 +94,10 @@ int main(int argc, char **argv)
     g_wsel = 2; paint_panel(); shot(out, "tab2");
     g_wsel = 3; paint_panel(); shot(out, "tab2b");
     g_tab = 3; g_tfav = (1u << 4) | (1u << 20); g_tsort = 1; g_tl_ok = 0; g_tsel = 2; paint_panel(); shot(out, "tab3");
-    g_tab = 0; g_dlg = 1; paint_panel(); shot(out, "dialog");
+    g_tsub = 1; g_ssel = 0; paint_panel(); shot(out, "spots");
+    g_tsel = 3; g_ssel = 8; paint_panel(); shot(out, "spots2");
+    g_tsub = 0; g_tab = 0; g_sel = 4; g_cheat[7] = 1; paint_panel(); shot(out, "fall");
+    g_dlg = 1; paint_panel(); shot(out, "dialog");
     return 0;
 }
 ''' % {"version": version, "state": state}
@@ -108,7 +111,7 @@ subprocess.run([os.environ.get("ZIG", "zig"), "cc", "-O1", "-Wall", "-Wno-unused
                 "-o", exe, os.path.join(work, "uitest_main.c")], check=True)
 subprocess.run([exe, art, OUT, str(SCALE)], check=True)
 w, h = 540 * SCALE, 340 * SCALE
-for n in ("tab0", "tab0b", "tab1", "tab1b", "tab2", "tab2b", "tab3", "dialog"):
+for n in ("tab0", "tab0b", "tab1", "tab1b", "tab2", "tab2b", "tab3", "spots", "spots2", "fall", "dialog"):
     d = open(os.path.join(OUT, n + ".rgba"), "rb").read()
     Image.frombytes("RGBA", (w, h), d).convert("RGB").save(os.path.join(OUT, n + ".png"))
     os.remove(os.path.join(OUT, n + ".rgba"))

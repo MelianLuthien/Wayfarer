@@ -34,6 +34,8 @@ NPAD_HOOKS = [
     # NVN loader (resolves the graphics API); the module wraps present from here.
     (0x346C0F0, 0x828, 0x129E390),
     (0x346C1D4, 0x828, 0x129E390),
+    # The landing code's call that queues fall damage.
+    (0x482B54, 0x830, 0x4859D0),
 ]
 
 

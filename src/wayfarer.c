@@ -111,7 +111,7 @@ static int get_program_id(u64 *out)
 /* ---- time and "is the world running" ------------------------------------ */
 
 /* Bumped with every build (vYYMMDD.N). */
-#define WF_VERSION "v1.1.1"
+#define WF_VERSION "v1.2"
 
 static u64 now_ms(void)
 {
@@ -128,8 +128,11 @@ static volatile u64 g_link_tick;
 #define WORLD_FRESH_MS 450
 #define WORLD_STALE_CLOSE_MS 2500
 
+static volatile int g_paused;     /* 1 while our pause request is held */
+
 static int world_running(void)
 {
+    if (g_paused) return 1;
     u64 t = g_link_tick;
     return t && now_ms() - t < WORLD_FRESH_MS;
 }
@@ -138,37 +141,40 @@ static int world_running(void)
 
 #include "sdfile.h"
 #include "destinations.h"
+#include "spots.h"
 
 #define TABS 4
-#define PLAYER_ROWS 9
+#define PLAYER_ROWS 10
 /* No static pointer tables anywhere: the module has no relocations, so any
  * absolute address stored in data would be wrong at runtime. */
 /* Strings live in one blob and are found by walking it: a chain of ifs can be
  * compiled into a table of pointers, which would need relocations. */
-static const char labels_blob[] = "God Mode\0Infinite Magic\0Infinite Rupees\0Infinite Ammo\0Chicken Gravity\0Flight\0Movement Speed\0Jump Height\0Switch Age";
+static const char labels_blob[] = "God Mode\0Infinite Magic\0Infinite Rupees\0Infinite Ammo\0No Fall Damage\0Chicken Gravity\0Flight\0Movement Speed\0Jump Height\0Switch Age";
 static const char descs_blob[] =
     "Replenish your hearts automatically.\0"
     "Your magic never runs out.\0"
     "Your wallet is always full.\0"
     "Your ammo never runs out.\0"
+    "Landing from any height does not hurt.\0"
     "Fall slowly, like carrying a chicken.\0"
     "Fly freely. Stick moves, ZR rises, ZL descends.\0"
     "Left / Right: run faster.\0"
     "Left / Right: jump higher.\0"
     "Switch between child and adult Link.";
-/* What each Player row does, as the number activate() takes: 0..4 and 6 flip that cheat, 61 / 63 step speed / jump, 103 switch age. */
-static const u8 player_what[PLAYER_ROWS] = {0, 3, 1, 2, 6, 4, 61, 63, 103};
+/* What each Player row does, as the number activate() takes: 0..4, 6 and 7 flip that cheat, 61 / 63 step speed / jump, 103 switch age. */
+static const u8 player_what[PLAYER_ROWS] = {0, 3, 1, 2, 7, 6, 4, 61, 63, 103};
 static const char tabs_blob[] = "Player\0Items\0World\0Teleport";
-static const char wlabels_blob[] = "Save Position\0Return to Position\0Time of Day\0Free Camera";
+static const char wlabels_blob[] = "Save Position\0Return to Position\0Return to Last Location\0Time of Day\0Free Camera";
 static const char wdescs_blob[] =
     "Remember where you are standing.\0"
     "Go back to your saved spot.\0"
+    "Go back to where you were before the last teleport.\0"
     "Left / Right: pick an hour. A: apply it.\0"
     "Fly the camera. Sticks move, ZR/ZL rise and descend, A speeds up.";
-/* activate() numbers of the World rows: 100 time, 101 mark, 102 return, 104 free camera. */
-static const u8 world_what[4] = {101, 102, 100, 104};
+/* activate() numbers of the World rows: 100 time, 101 mark, 102 return, 104 free camera, 105 last location. */
+static const u8 world_what[5] = {101, 102, 105, 100, 104};
 #include "items.h"
-#define WORLD_ROWS 4
+#define WORLD_ROWS 5
 
 static const char *nth(const char *blob, int i)
 {
@@ -186,6 +192,10 @@ static volatile int g_warned;    /* warning accepted this session */
 static volatile int g_pending;   /* row waiting for the warning */
 static volatile int g_tab;       /* 0 Player, 1 Items, 2 World, 3 Teleport */
 static volatile int g_tsel;      /* selected row of the Teleport list */
+static volatile int g_tsub;      /* 1: showing the arrival spots of the selected place */
+static volatile int g_ssel;      /* selected spot in that list */
+static volatile int g_child_now = 1;   /* Link's age, refreshed by the actor update */
+static volatile int g_has_back;  /* 1 once a teleport has stored where it started from */
 static volatile int g_tsort;     /* 0 alphabetical, 1 order of discovery */
 static volatile u32 g_tfav;      /* bit n: destination n is a favorite (kept for this session only) */
 static u8 g_tlist[TP_COUNT];     /* the Teleport list: destination numbers in the order shown */
@@ -194,11 +204,11 @@ static volatile int g_wsel;      /* selected World row */
 static volatile int g_marked;   /* 1 once a position is saved (the World tab shows a green gem) */
 static volatile int g_hour = 12; /* hour chosen on the World tab */
 static volatile int g_isel;      /* selected inventory item */
-volatile int g_world_req;        /* 1 time, 2 mark, 3 return, 4 age: served on the game thread */
+volatile int g_world_req;        /* 1 time, 2 mark, 3 return, 4 age, 6 last location: served on the game thread */
 volatile int g_item_req;         /* (item * 256 + op) + 1: served on the game thread */
 static volatile int g_icount[ITEM_COUNT];   /* what the pouch holds, refreshed while the Items tab is open */
 extern volatile int g_tp_req;    /* set here, served on the game thread (cheats.h) */
-static volatile int g_cheat[8];  /* God, Rupees, Items, Magic, Flight, Free camera, Chicken gravity */
+static volatile int g_cheat[8];  /* God, Rupees, Items, Magic, Flight, Free camera, Chicken gravity, No fall damage */
 static volatile int g_speed;     /* 0..3: 1x, 1.5x, 2x, 3x */
 static volatile int g_jump;      /* 0..3: 1x, 2x, 3x, 5x */
 static volatile int g_stk[4];    /* raw sticks: left x, y, right x, y (before the game sees them) */
@@ -270,6 +280,24 @@ static void tp_rebuild(void)
         for (int i = 0; i < TP_COUNT; i++) if (g_tlist[i] == keep) g_tsel = i;
 }
 
+/* The k-th arrival spot of a place for Link's age (index into the spot tables), or -1. */
+static int spot_at(int place, int k)
+{
+    int age = g_child_now ? 0 : 1;
+    for (int i = 0; i < SPOT_COUNT; i++)
+        if (spot_place[i] == place && spot_age[i] == age && !k--) return i;
+    return -1;
+}
+
+static int spot_count(int place)
+{
+    int n = 0;
+    while (spot_at(place, n) >= 0) n++;
+    return n;
+}
+
+#define TP_SPOT 1000     /* g_tp_req above this is a spot, not a place */
+
 static void activate(int what)
 {
     if (what == 50) {
@@ -277,6 +305,12 @@ static void activate(int what)
         g_tp_req = g_tlist[g_tsel] + 1;
         g_open = 0;
         dbgx("teleport chosen", (u64)g_tlist[g_tsel]);
+    } else if (what == 51) {
+        int s = spot_at(g_tlist[g_tsel], g_ssel);
+        if (s < 0) return;
+        g_tp_req = TP_SPOT + s + 1;
+        g_open = 0;
+        dbgx("teleport chosen, spot", (u64)s);
     } else if (what >= 1000) {
         g_item_req = what - 1000 + 1;
     } else if (what == 104) {
@@ -284,7 +318,7 @@ static void activate(int what)
         if (g_cheat[5]) g_open = 0;   /* look around with the menu closed; R3 reopens it */
     } else if (what >= 100) {
         g_world_req = what - 100 + 1;
-        if (what == 103) g_open = 0;   /* the map reloads */
+        if (what != 101) g_open = 0;   /* the game is paused under the menu: close it so the change happens */
     } else if (what == 5 || what == 61) {
         g_speed = (g_speed + 1) & 3;
     } else if (what == 60) {
@@ -311,6 +345,7 @@ static void menu_input_inner(u64 e)
         if (!g_open && !world_running()) { dbg("[wayfarer] R3 ignored: the game is not running right now\n"); return; }
         g_open = !g_open;
         g_dlg = 0;
+        g_ssel = 0;
         if (g_open && !g_fav_loaded) fav_load();
         if (g_open) dbg("[wayfarer] menu open\n"); else dbg("[wayfarer] menu closed\n");
         return;
@@ -328,15 +363,25 @@ static void menu_input_inner(u64 e)
     }
     if (e & BIT(B_L)) g_tab = (g_tab + TABS - 1) % TABS;
     if (e & BIT(B_R)) g_tab = (g_tab + 1) % TABS;
+    if (g_tab == 3 && g_tsub) {
+        int n = spot_count(g_tlist[g_tsel]);
+        if (e & (BIT(B_B) | BIT(B_LEFT))) g_tsub = 0;
+        else if (n) {
+            if (e & BIT(B_UP)) g_ssel = (g_ssel + n - 1) % n;
+            if (e & BIT(B_DOWN)) g_ssel = (g_ssel + 1) % n;
+            if (e & BIT(B_A)) request(51);
+        }
+        return;
+    }
     if (e & BIT(B_B)) { g_open = 0; return; }
     if (g_tab == 0) {
         if (e & BIT(B_UP)) g_sel = (g_sel + PLAYER_ROWS - 1) % PLAYER_ROWS;
         if (e & BIT(B_DOWN)) g_sel = (g_sel + 1) % PLAYER_ROWS;
-        if (g_sel == 6) {
+        if (g_sel == 7) {
             if (e & BIT(B_LEFT)) request(60);
             if (e & BIT(B_RIGHT)) request(61);
         }
-        if (g_sel == 7) {
+        if (g_sel == 8) {
             if (e & BIT(B_LEFT)) request(62);
             if (e & BIT(B_RIGHT)) request(63);
         }
@@ -365,8 +410,7 @@ static void menu_input_inner(u64 e)
         if (!g_tl_ok) tp_rebuild();
         if (e & BIT(B_UP)) g_tsel = (g_tsel + TP_COUNT - 1) % TP_COUNT;
         if (e & BIT(B_DOWN)) g_tsel = (g_tsel + 1) % TP_COUNT;
-        if (e & BIT(B_LEFT)) g_tsel = g_tsel >= 7 ? g_tsel - 7 : 0;
-        if (e & BIT(B_RIGHT)) g_tsel = g_tsel + 7 < TP_COUNT ? g_tsel + 7 : TP_COUNT - 1;
+        if (e & BIT(B_RIGHT)) { g_tsub = 1; g_ssel = 0; return; }
         if (e & BIT(B_X)) { g_tfav ^= 1u << g_tlist[g_tsel]; tp_rebuild(); fav_save(); }
         if (e & BIT(B_Y)) { g_tsort = !g_tsort; tp_rebuild(); fav_save(); }
         if (e & BIT(B_A)) request(50);
@@ -376,6 +420,38 @@ static void menu_input_inner(u64 e)
 /* ---- the controller hook ---------------------------------------------- */
 
 static u64 g_base;          /* runtime address of main */
+
+/* Pausing while the menu is open uses the game's own "GameOverPause" request, which stops actors,
+ * physics and timers but not the music. Requests are counted, so ours is released exactly once. */
+#define FN_PAUSE_REQUEST 0xafb980ull   /* (name hash) -> nonzero when this is the only holder */
+#define FN_PAUSE_RELEASE 0xafba70ull
+#define H_GAME_PAUSE     0xb5b0a658u
+static int g_pause_refused;
+
+static void pause_sync(void)
+{
+    int (*req)(u32) = (int (*)(u32))(g_base + FN_PAUSE_REQUEST);
+    void (*rel)(u32) = (void (*)(u32))(g_base + FN_PAUSE_RELEASE);
+    if (g_open && !g_paused && !g_pause_refused && world_running()) {
+        if (req(H_GAME_PAUSE)) {
+            g_paused = 1;
+            dbg("[wayfarer] game paused\n");
+        } else {   /* unknown or already held: take our request back and leave the game running */
+            rel(H_GAME_PAUSE);
+            g_pause_refused = 1;
+            dbg("[wayfarer] pause refused; the game keeps running under the menu\n");
+        }
+    } else if (!g_open) {
+        g_pause_refused = 0;
+        if (g_paused) {
+            rel(H_GAME_PAUSE);
+            g_paused = 0;
+            dbg("[wayfarer] game resumed\n");
+        }
+    }
+}
+
+static void paused_step(void);   /* cheats.h: what the menu still does while Link's update is stopped */
 static u64 g_prev[5];       /* previous buttons per hooked input function */
 
 /* Offsets (from main) of the five input functions the hooks call through to. */
@@ -406,12 +482,14 @@ long wf_npad(void *out, int count, const u32 *id, u64 fn_off, u64 idx)
         } else {
             g_prev[idx] = 0;
         }
-        if (g_open && now_ms() - g_link_tick > WORLD_STALE_CLOSE_MS) {
+        if (g_open && !g_paused && now_ms() - g_link_tick > WORLD_STALE_CLOSE_MS) {
             g_open = 0;
             g_dlg = 0;
             g_gen++;
             dbg("[wayfarer] menu closed: the game stopped running\n");
         }
+        pause_sync();
+        if (g_paused) paused_step();
         if (was_open || g_open) {
             g_stk[0] = g_stk[1] = g_stk[2] = g_stk[3] = 0;   /* the menu is not a joystick for the cheats */
             g_held = 0;
@@ -801,6 +879,7 @@ void wf_init(void)
     t[3] = (u64)wf_thunk3;   /* 0x818 */
     t[4] = (u64)wf_thunk4;   /* 0x820 */
     t[5] = (u64)wf_nvn_load; /* 0x828 */
+    t[6] = (u64)wf_fall;     /* 0x830 */
     wf_actor_orig = base + WF_ACTOR_FALLBACK;   /* the actor trampoline's "pacibsp; b body" tail */
     t[9] = (u64)wf_actor_thunk; /* 0x848 */
     t[15] = (u64)wf_cam_hook;   /* 0x878 */

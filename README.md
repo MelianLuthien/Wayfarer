@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <kbd>v1.1.1</kbd> &nbsp; <kbd>GPL-3.0</kbd> &nbsp; <kbd>by melianluthien</kbd>
+  <kbd>v1.2</kbd> &nbsp; <kbd>GPL-3.0</kbd> &nbsp; <kbd>by melianluthien</kbd>
 </p>
 
 <p align="center">
@@ -44,6 +44,7 @@ Press **R3** while you play and a carved-wood pause menu opens over the game. Wa
 | **Infinite Magic** | Your magic never runs out. |
 | **Infinite Rupees** | Your wallet is always full. |
 | **Infinite Ammo** | Arrows, bombs, Bombchus, Deku Sticks, Deku Nuts and Deku Seeds refill to your current capacity. |
+| **No Fall Damage** | Landing from any height does not hurt. Other damage works as usual. |
 | **Chicken Gravity** | Fall slowly and steadily, as if carrying a cucco. Very long falls still play the freefall animation after about three seconds, so pair it with **God Mode** for tall cliffs. |
 | **Flight** | Fly freely: the left stick moves, **ZR** rises, **ZL** descends. |
 | **Movement Speed** | Run at 1x, 1.5x, 2x or 3x. |
@@ -62,6 +63,7 @@ Every item in the game, as an icon grid: swords, shields, tunics, boots, bows an
 | --- | --- |
 | **Save Position** | Remember where you are standing. A gem on the row turns green once a spot is saved (red when none). |
 | **Return to Position** | Go back to your saved spot. |
+| **Return to Last Location** | Go back to where you were before your last teleport; use it again to swap back. Works only while you are the same age, and is forgotten when you close the game. |
 | **Time of Day** | Pick an hour with Left / Right and apply it with **A**. |
 | **Free Camera** | Fly the camera around while Link stands still. Sticks move and look, **ZR** / **ZL** rise and descend, **A** speeds up. |
 
@@ -69,11 +71,13 @@ Every item in the game, as an icon grid: swords, shields, tunics, boots, bows an
 
 Thirty-one places, from Kokiri Forest to Ganon's Castle, sorted either **alphabetically** or in the **order you would discover them** on a first playthrough. Press **Y** to switch the sort and **X** to star your favorites; favorites always float to the top.
 
+Press **A** on a place to go to its usual arrival point, or **Right** to pick a named one (an entrance, a warp pad, a boss room). The list shows the spots for your current age. Story spots and boss rooms may start a scene when you arrive.
+
 ## Installation
 
 You need the game (title ID `0400486024DEC000`, version **1.1.1**, build ID `E0F3CCFAF50065AE4EA01EB5AEB13B1A45DA3348`) running in **Lichii**. Your emulator may list the game update as 2.0.0; what has to match is the build ID. Wayfarer ships no game files.
 
-1. Download `Wayfarer-v1.1.1.zip` from the [Releases](../../releases) page and unzip it. You get a folder named `Wayfarer` with an `exefs` folder inside.
+1. Download `Wayfarer-v1.2.zip` from the [Releases](../../releases) page and unzip it. You get a folder named `Wayfarer` with an `exefs` folder inside.
 2. Close the game. In Lichii, right-click the game and choose **Open Mod Data Location**.
 3. Copy the whole `Wayfarer` folder in there. Inside, `exefs` must hold `subsdk8` and a file named after the build ID with the `.ips` extension.
 4. Start the game, load a save and click the right stick (**R3**) during gameplay.
@@ -89,22 +93,22 @@ You need the game (title ID `0400486024DEC000`, version **1.1.1**, build ID `E0F
 | --- | --- |
 | **R3** | Open or close the menu |
 | **D-pad Up / Down** | Move the selection |
-| **D-pad Left / Right** | Change a value (speed, jump, hour); on Teleport, jump a page |
+| **D-pad Left / Right** | Change a value (speed, jump, hour); on Teleport, Right opens a place's spots and Left goes back |
 | **A** | Switch the selected cheat on or off, or run the selected action |
-| **B** | Close the menu |
+| **B** | Close the menu (in a list of spots, go back) |
 | **L / R** | Previous / next tab |
 | **X / Y** | Items: more / less. Teleport: favorite / sort |
 
 The first time you switch a cheat on in a session, Wayfarer warns that cheats are experimental. Press **A** to accept.
 
-While the menu is open the game doesn't see your inputs. **Free Camera** closes the menu so you can look around; press **R3** to bring it back. R3 does nothing during scripted scenes and some minigames.
+While the menu is open the game is paused and doesn't see your inputs (the music keeps playing). **Free Camera**, **Return to Position**, **Return to Last Location**, **Time of Day**, **Switch Age** and teleporting close the menu; press **R3** to bring it back. R3 does nothing during scripted scenes and some minigames.
 
 > [!TIP]
 > Cheats can crash the game or damage a save. Play with a **copy of your save**. To back one up, close the game, open its save data location from Lichii and copy that folder.
 
 ## Status
 
-Wayfarer 1.0 was the first public release; 1.1 adds saved favorites, a steadier Chicken Gravity, working song icons and a marker that shows whether a position is saved. 1.1.1 stops Wayfarer from blocking the emulator's built-in frame-rate patches (FPS Unlock, Dynamic FPS, High refresh fixes and others).
+Wayfarer 1.0 was the first public release; 1.1 adds saved favorites, a steadier Chicken Gravity, working song icons and a marker that shows whether a position is saved. 1.1.1 stops Wayfarer from blocking the emulator's built-in frame-rate patches (FPS Unlock, Dynamic FPS, High refresh fixes and others). 1.2 adds named arrival spots, pausing while the menu is open, No Fall Damage and Return to Last Location.
 
 - Written and tested by hand on **Lichii for Windows** with game version 1.1.1. It has not been tried on real hardware or in other emulators.
 - God Mode, the infinite refills, Movement Speed, Flight, Free Camera and Teleport have had the most play-testing. **Chicken Gravity**, **Jump Height** and Teleport **favorites** are the newest and have had the least.
@@ -140,7 +144,8 @@ The module is a single C file compiled freestanding for AArch64 and wrapped as a
 | `src/wayfarer.c` | Entry point, hooks, menu state and input |
 | `src/ui.h` | All the drawing: panel, toggles, steppers, text |
 | `src/cheats*.h` | The cheats (health, refills, flight, camera, speed, teleport) |
-| `src/items.h`, `src/destinations.h` | Generated item and teleport tables |
+| `src/items.h`, `src/destinations.h`, `src/spots.h` | Generated item, teleport and arrival-spot tables |
+| `third_party/` | Licenses of reused data |
 | `art/` | The finished icons, frame and logo that get embedded |
 | `fonts/` | Cormorant Garamond (SIL OFL) |
 | `tools/` | Build, art packing, generators and the browser mockup |
@@ -152,6 +157,8 @@ Wayfarer is free software under the **GNU GPL v3**; see [LICENSE](LICENSE).
 
 - Made by **melianluthien**.
 - The cheat logic and offsets draw on **Hookshot** (GPL-3.0), and the hook layout was worked out from **Hyrule Cheat Menu** by fxbii.dev. See [docs/RESEARCH.md](docs/RESEARCH.md).
+- The named arrival spots come from the destination list of **Fast Travel** by Clay Mullis, MIT license ([third_party/Fast-Travel-LICENSE.txt](third_party/Fast-Travel-LICENSE.txt)).
+- The addresses behind pausing and No Fall Damage were found with the help of research in **Hyrule Cheat Menu** by fxbii.dev; the code here is Wayfarer's own.
 - Menu art: the carved frame, icons and logo were drawn for this project with AI assistance from in-game screenshots.
 - Font: [Cormorant](https://github.com/CatharsisFonts/Cormorant) by Christian Thalmann, SIL Open Font License.
 

@@ -205,6 +205,74 @@ static void do_return(u64 a)
     dbg("[wayfarer] returned to the mark\n");
 }
 
+/* ---- return to the last location --------------------------------------- */
+
+/* Where a teleport started from: map, position and age. Kept for this session only. */
+typedef struct { char banc[80]; u32 pos[4]; int child; } BackSpot;
+static BackSpot g_back, g_back_to;
+static int g_back_phase;        /* 0 idle, 1 requested, 2 the map change is under way */
+static u64 g_back_ms, g_back_ok_ms;
+
+static int current_banc(char *out, int cap)
+{
+    u64 gh = *(u64 *)(g_base + OFF_GD_HOLDER);
+    void *gd = gh ? *(void **)gh : 0;
+    u64 text = 0;
+    out[0] = 0;
+    if (!gd || !((int (*)(void *, u64 *, u32))(g_base + FN_GD_STRING))(gd, &text, H_BANC) || !text) return 0;
+    return cpy(out, (const char *)text, cap) && out[0];
+}
+
+static int back_capture(u64 a, BackSpot *s)
+{
+    if (!game_ready() || !current_banc(s->banc, 80)) return 0;
+    for (int i = 0; i < 3; i++) s->pos[i] = *(u32 *)(a + 796 + i * 4);
+    s->pos[3] = 0;
+    s->child = link_is_child();
+    return 1;
+}
+
+/* Loads the stored map through one of its arrival spots; back_step() then moves Link to the position. */
+static void do_back(u64 a)
+{
+    if (!g_has_back) { dbg("[wayfarer] last location: none stored yet\n"); return; }
+    if (g_back.child != link_is_child()) { dbg("[wayfarer] last location: it was visited at the other age\n"); return; }
+    int s = -1;
+    for (int pass = 0; pass < 2 && s < 0; pass++)
+        for (int i = 0; i < SPOT_COUNT; i++)
+            if ((pass || spot_age[i] == (g_back.child ? 0 : 1)) && seq(nth(spot_dest, i * 3), g_back.banc)) { s = i; break; }
+    if (s < 0) { dbg("[wayfarer] last location: no way into that map\n"); return; }
+    BackSpot from;
+    int have = back_capture(a, &from);
+    g_back_to = g_back;
+    if (!do_teleport_spot(a, s)) return;
+    if (have) g_back = from;        /* so the same row goes back and forth */
+    g_back_phase = 1;
+    g_back_ms = now_ms();
+}
+
+static void back_step(u64 a)
+{
+    if (!g_back_phase) return;
+    u64 now = now_ms();
+    if (now - g_back_ms > 60000) { g_back_phase = 0; dbg("[wayfarer] last location: gave up waiting\n"); return; }
+    if (g_back_phase == 1) {
+        if (!game_ready()) { g_back_phase = 2; g_back_ok_ms = 0; }
+        return;
+    }
+    char banc[80];
+    if (!game_ready() || !current_banc(banc, 80) || !seq(banc, g_back_to.banc)) { g_back_ok_ms = 0; return; }
+    if (!g_back_ok_ms) g_back_ok_ms = now;
+    if (now - g_back_ok_ms < 700) return;        /* let the arrival settle */
+    u64 c = link_controller(a);
+    if (!c) return;
+    static u32 arg[4] __attribute__((aligned(16)));
+    for (int i = 0; i < 4; i++) arg[i] = g_back_to.pos[i];
+    ((void (*)(u64, u32 *))(g_base + FN_CHANGE_POS))(c, arg);
+    g_back_phase = 0;
+    dbg("[wayfarer] back at the last location\n");
+}
+
 /* The game-data bool table: hash -> index at mgr+32 (size at +44), 24-byte entries at mgr+24 with the value at +22. */
 static int gd_set_bool(void *gd, u32 hash, int value)
 {
