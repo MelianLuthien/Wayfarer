@@ -122,6 +122,14 @@ Same medallion as sheets 2 and 3 (attach a 3 x 3 example made from them), one bo
 6. An arrow shooting up from the ground (Jump Height). 7. A wing with speed lines (Flight Speed). 8. A sprout
 (child tag). 9. A full-grown tree (adult tag). Saved as `sheet13_icons.jpg`.
 
+### Sheet 14: bottle contents (5 columns x 3 rows, last two cells empty)
+Full-colour bottles, no medallion, one shape for all, painted solid so the background never shows through:
+empty, red, green and blue potion, blue fire, fish, letter, Big Poe, Poe, bugs, fairy, milk, half milk.
+Saved as `sheet14_bottles.jpg`.
+
+### Sheet 15: Freeze World (one image)
+The sheet 13 medallion with a snowflake and a small hourglass. Saved as `sheet15_freeze.jpg`.
+
 ## 4. Fonts (not art, but needed)
 
 Pick two **free-to-embed** fonts (SIL Open Font Licence or similar) and send the files with their licences: a

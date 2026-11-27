@@ -1178,5 +1178,145 @@
    258,
    257
   ]
+ },
+ {
+  "name": "bottle_empty",
+  "sheet": 14,
+  "cell": 0,
+  "placeholder": false,
+  "full_size": [
+   196,
+   283
+  ]
+ },
+ {
+  "name": "bottle_red",
+  "sheet": 14,
+  "cell": 1,
+  "placeholder": false,
+  "full_size": [
+   196,
+   283
+  ]
+ },
+ {
+  "name": "bottle_green",
+  "sheet": 14,
+  "cell": 2,
+  "placeholder": false,
+  "full_size": [
+   196,
+   283
+  ]
+ },
+ {
+  "name": "bottle_blue",
+  "sheet": 14,
+  "cell": 3,
+  "placeholder": false,
+  "full_size": [
+   196,
+   283
+  ]
+ },
+ {
+  "name": "bottle_bluefire",
+  "sheet": 14,
+  "cell": 4,
+  "placeholder": false,
+  "full_size": [
+   196,
+   283
+  ]
+ },
+ {
+  "name": "bottle_fish",
+  "sheet": 14,
+  "cell": 5,
+  "placeholder": false,
+  "full_size": [
+   196,
+   284
+  ]
+ },
+ {
+  "name": "bottle_letter",
+  "sheet": 14,
+  "cell": 6,
+  "placeholder": false,
+  "full_size": [
+   197,
+   284
+  ]
+ },
+ {
+  "name": "bottle_bigpoe",
+  "sheet": 14,
+  "cell": 7,
+  "placeholder": false,
+  "full_size": [
+   226,
+   284
+  ]
+ },
+ {
+  "name": "bottle_poe",
+  "sheet": 14,
+  "cell": 8,
+  "placeholder": false,
+  "full_size": [
+   196,
+   284
+  ]
+ },
+ {
+  "name": "bottle_bug",
+  "sheet": 14,
+  "cell": 9,
+  "placeholder": false,
+  "full_size": [
+   196,
+   284
+  ]
+ },
+ {
+  "name": "bottle_fairy",
+  "sheet": 14,
+  "cell": 10,
+  "placeholder": false,
+  "full_size": [
+   196,
+   285
+  ]
+ },
+ {
+  "name": "bottle_milk",
+  "sheet": 14,
+  "cell": 11,
+  "placeholder": false,
+  "full_size": [
+   196,
+   285
+  ]
+ },
+ {
+  "name": "bottle_halfmilk",
+  "sheet": 14,
+  "cell": 12,
+  "placeholder": false,
+  "full_size": [
+   196,
+   285
+  ]
+ },
+ {
+  "name": "row_freeze",
+  "sheet": 15,
+  "cell": 0,
+  "placeholder": false,
+  "full_size": [
+   898,
+   896
+  ]
  }
 ]

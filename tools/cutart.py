@@ -55,8 +55,12 @@ SHEETS = {
     11: (2, 1, ["brand_logo", "brand_emblem"]),
     13: (3, 3, ["tab_move", "row_noclip", "row_onehit", "row_damage", "row_nofall", "row_jump", "row_flyspeed",
                 "tag_child", "tag_adult"]),
+    14: (5, 3, ["bottle_empty", "bottle_red", "bottle_green", "bottle_blue", "bottle_bluefire", "bottle_fish",
+                "bottle_letter", "bottle_bigpoe", "bottle_poe", "bottle_bug", "bottle_fairy", "bottle_milk",
+                "bottle_halfmilk", None, None]),
+    15: (1, 1, ["row_freeze"]),
 }
-FILES = {12: "sheet08b_upgrades2.jpg", 13: "sheet13_icons.jpg"}
+FILES = {12: "sheet08b_upgrades2.jpg", 13: "sheet13_icons.jpg", 14: "sheet14_bottles.jpg", 15: "sheet15_freeze.jpg"}
 EXTRAS = ["row_speed", "row_chicken", "row_star"]   # wayfarer-art/<name>.png, made by hand
 FRAME = ["frame_corner", "frame_edge", "header_cap", "header_mid"]  # sheet 1, 2 x 2, cut by quarter
 
