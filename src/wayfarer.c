@@ -299,19 +299,59 @@ static int spot_count(int place)
 
 #define TP_SPOT 1000     /* g_tp_req above this is a spot, not a place */
 
+/* The right pane of Teleport lists every way into a place at Link's age. That is the named spots,
+ * plus the place's usual entrance (its "base" destination) when none of them is that one. */
+#define TP_BASE (-2)     /* tp_item: the usual entrance, which is not one of the spots */
+
+/* Which spot of the place is its usual entrance: its position among the spots, or -1. */
+static int base_among_spots(int place)
+{
+    int d = place * 6 + (g_child_now ? 0 : 3), s;
+    const char *map = nth(tp_dest, d), *start = nth(tp_dest, d + 1);
+    for (int k = 0; (s = spot_at(place, k)) >= 0; k++) {
+        const char *m = nth(spot_dest, s * 3), *p = nth(spot_dest, s * 3 + 1);
+        if (!tp_before(m, map) && !tp_before(map, m) && !tp_before(p, start) && !tp_before(start, p)) return k;
+    }
+    return -1;
+}
+
+/* 1 when the list needs the extra entrance row (never for a place this age cannot visit). */
+static int base_extra(int place)
+{
+    return *nth(tp_dest, place * 6 + (g_child_now ? 0 : 3)) && base_among_spots(place) < 0;
+}
+
+static int tp_items(int place) { return spot_count(place) + base_extra(place); }
+
+/* Row k of the list: a spot index, TP_BASE, or -1. */
+static int tp_item(int place, int k)
+{
+    int extra = base_extra(place);
+    if (extra && !k) return TP_BASE;
+    return spot_at(place, k - extra);
+}
+
+/* The row the cursor starts on: the usual entrance, so A twice goes there. */
+static int tp_base_row(int place)
+{
+    int k = base_among_spots(place);
+    return k < 0 ? 0 : k;
+}
+
 static void activate(int what)
 {
-    if (what == 50) {
-        if (!g_tl_ok) tp_rebuild();
-        g_tp_req = g_tlist[g_tsel] + 1;
+    if (what == 51) {
+        int s = tp_item(g_tlist[g_tsel], g_ssel);
+        if (s == TP_BASE) {
+            g_tp_req = g_tlist[g_tsel] + 1;
+            dbgx("teleport chosen", (u64)g_tlist[g_tsel]);
+        } else if (s >= 0) {
+            g_tp_req = TP_SPOT + s + 1;
+            dbgx("teleport chosen, spot", (u64)s);
+        } else {
+            return;
+        }
         g_open = 0;
-        dbgx("teleport chosen", (u64)g_tlist[g_tsel]);
-    } else if (what == 51) {
-        int s = spot_at(g_tlist[g_tsel], g_ssel);
-        if (s < 0) return;
-        g_tp_req = TP_SPOT + s + 1;
-        g_open = 0;
-        dbgx("teleport chosen, spot", (u64)s);
     } else if (what >= 1000) {
         g_item_req = what - 1000 + 1;
     } else if (what == 104) {
@@ -365,7 +405,7 @@ static void menu_input_inner(u64 e)
     if (e & BIT(B_L)) g_tab = (g_tab + TABS - 1) % TABS;
     if (e & BIT(B_R)) g_tab = (g_tab + 1) % TABS;
     if (g_tab == 3 && g_tsub) {
-        int n = spot_count(g_tlist[g_tsel]);
+        int n = tp_items(g_tlist[g_tsel]);
         if (e & (BIT(B_B) | BIT(B_LEFT))) g_tsub = 0;
         else if (n) {
             if (e & BIT(B_UP)) g_ssel = (g_ssel + n - 1) % n;
@@ -420,10 +460,13 @@ static void menu_input_inner(u64 e)
         if (!g_tl_ok) tp_rebuild();
         if (e & BIT(B_UP)) g_tsel = (g_tsel + TP_COUNT - 1) % TP_COUNT;
         if (e & BIT(B_DOWN)) g_tsel = (g_tsel + 1) % TP_COUNT;
-        if ((e & BIT(B_RIGHT)) && spot_count(g_tlist[g_tsel])) { g_tsub = 1; g_ssel = 0; return; }
+        if ((e & (BIT(B_A) | BIT(B_RIGHT))) && tp_items(g_tlist[g_tsel])) {
+            g_tsub = 1;
+            g_ssel = tp_base_row(g_tlist[g_tsel]);
+            return;
+        }
         if (e & BIT(B_X)) { g_tfav ^= 1u << g_tlist[g_tsel]; tp_rebuild(); fav_save(); }
         if (e & BIT(B_Y)) { g_tsort = !g_tsort; tp_rebuild(); fav_save(); }
-        if (e & BIT(B_A)) request(50);
     }
 }
 

@@ -71,7 +71,7 @@ Every item in the game, as an icon grid: swords, shields, tunics, boots, bows an
 
 Thirty-one places, from Kokiri Forest to Ganon's Castle, sorted either **alphabetically** or in the **order you would discover them** on a first playthrough. Press **Y** to switch the sort and **X** to star your favorites; favorites always float to the top.
 
-Press **A** on a place to go to its usual arrival point, or **Right** to pick a named one (an entrance, a warp pad, a boss room). The list shows the spots for your current age. Story spots and boss rooms may start a scene when you arrive.
+Press **A** or **Right** on a place to move into its list of arrival spots (an entrance, a warp pad, a boss room), then **A** to go. The cursor starts on the place's usual arrival point, so **A** twice takes you there. The list shows the spots for your current age. Story spots and boss rooms may start a scene when you arrive.
 
 ## Installation
 
@@ -93,7 +93,7 @@ You need the game (title ID `0400486024DEC000`, version **1.1.1**, build ID `E0F
 | --- | --- |
 | **R3** | Open or close the menu |
 | **D-pad Up / Down** | Move the selection (hold to keep moving) |
-| **D-pad Left / Right** | Move between the two columns on Player and World; change a value (speed, jump, hour), with Left at 1x crossing back; on Teleport, Right moves to a place's spots and Left goes back |
+| **D-pad Left / Right** | Move between the two columns on Player and World; change a value (speed, jump, hour), with Left at 1x crossing back; on Teleport, Right (or A) moves to a place's spots and Left goes back |
 | **A** | Switch the selected cheat on or off, or run the selected action |
 | **B** | Close the menu (in a list of spots, go back) |
 | **L / R** | Previous / next tab |

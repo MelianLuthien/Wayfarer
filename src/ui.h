@@ -647,7 +647,7 @@ static void paint_panel(void)
         }
     } else if (g_tab == 3) {
         if (!g_tl_ok) tp_rebuild();
-        int place = g_tlist[g_tsel], n = spot_count(place);
+        int place = g_tlist[g_tsel], n = tp_items(place);
         int top = g_tsel - 3;
         if (top > TP_COUNT - 7) top = TP_COUNT - 7;
         if (top < 0) top = 0;
@@ -662,10 +662,10 @@ static void paint_panel(void)
         if (stop > n - 7) stop = n - 7;
         if (stop < 0) stop = 0;
         for (int k = 0; k < 7 && stop + k < n; k++) {
-            int i = stop + k, y = 104 + k * 21;
-            list_row(272, y, 214, g_tsub && i == g_ssel ? 2 : 0, nth(spot_names, spot_at(place, i)), g_tsub ? INK : DESC);
+            int i = stop + k, y = 104 + k * 21, s = tp_item(place, i);
+            list_row(272, y, 214, g_tsub && i == g_ssel ? 2 : 0, s == TP_BASE ? "Entrance" : nth(spot_names, s), g_tsub ? INK : DESC);
         }
-        if (!n) text(1, 284, 2 * 104 + 21, "No other spots at this age.", DESC, 255);
+        if (!n) text(1, 284, 2 * 104 + 21, "Not available at this age.", DESC, 255);
         if (n > 7) scrollbar(490, 104, 147, g_tsub ? g_ssel : 0, n);
         text(1, 48, 530, g_tsort ? "Sorted by order of discovery" : "Sorted alphabetically", DESC, 255);
         text_r(1, 492, 530, "Arrival spots", DESC);
@@ -706,9 +706,9 @@ static void paint_panel(void)
     fill(46, 277, 448, 1, BRASS, 204);
     {
         int x = 48;
-        x = hint(x, "A", g_tab == 3 ? "Go" : g_tab == 1 ? "Toggle" : "Select");
+        x = hint(x, "A", g_tab == 3 ? (g_tsub ? "Go" : "Choose spot") : g_tab == 1 ? "Toggle" : "Select");
         if (g_tab == 1 && ITEM_IS_QTY(g_isel)) { x = hint(x, "X", "Increase"); x = hint(x, "Y", "Decrease"); }
-        if (g_tab == 3 && !g_tsub) { x = hint(x, ">", "Choose spot"); x = hint(x, "X", "Favorite"); x = hint(x, "Y", "Sort"); }
+        if (g_tab == 3 && !g_tsub) { x = hint(x, "X", "Favorite"); x = hint(x, "Y", "Sort"); }
         x = hint(x, "B", g_tab == 3 && g_tsub ? "Back" : "Close");
         (void)x;
     }
