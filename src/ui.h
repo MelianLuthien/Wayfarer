@@ -161,25 +161,6 @@ static void disc(float cx, float cy, float rad, u32 hi, u32 mid, u32 lo, int a)
         }
 }
 
-/* A small right-pointing triangle, 8 wide and 10 high, tip to the right. */
-static void arrow(float x, float y, u32 c)
-{
-    int S = g_S;
-    float inv = 1.0f / (float)S;
-    for (int j = (int)((y - 1) * S); j < (int)((y + 11) * S); j++)
-        for (int i = (int)((x - 1) * S); i < (int)((x + 9) * S); i++) {
-            float X = ((float)i + 0.5f) * inv - x, Y = ((float)j + 0.5f) * inv - y - 5.0f;
-            if (Y < 0) Y = -Y;
-            float hh = 5.0f * (1.0f - X / 8.0f), co = 0.5f + (hh - Y) * (float)S * 0.8f;
-            float cx = 0.5f + X * (float)S, cr = 0.5f + (8.0f - X) * (float)S;
-            if (cx < co) co = cx;
-            if (cr < co) co = cr;
-            if (co <= 0) continue;
-            if (co > 1) co = 1;
-            blend(i, j, CR(c), CG(c), CB(c), (int)(255.0f * co));
-        }
-}
-
 /* ---- text ---------------------------------------------------------------- */
 
 /* Faces: 0 body, 1 small, 2 title (small caps), 3 tiny. Glyph cells are 8-bit alpha at twice the
@@ -279,6 +260,8 @@ static void text_r(int f, int rx, int cy2, const char *s, u32 col)
 #define ICON_ROW_CHICKEN 0
 #define ICON_ROW_STAR 0
 #define ICON_SWORD_KOKIRI 0
+#define ICON_TAG_CHILD 0
+#define ICON_TAG_ADULT 0
 #endif
 #ifndef ICON_COUNT
 #define ICON_COUNT 0
@@ -409,16 +392,6 @@ static void slider(int lx, float ly, int on)
     rr(kx - 3.0f, ky - 4.0f, 5.0f, 1.5f, 0.75f, 0, 0xffffff, 0xffffff, 110);            /* knob glint */
 }
 
-/* Just the slider's knob (wooden rim and ball), green = yes, red = no, centred on (cx, cy). */
-static void gem_btn(float cx, float cy, int green)
-{
-    disc(cx, cy + 1.0f, 8.0f, 0, 0, 0, 90);
-    disc(cx, cy, 8.0f, 0x8a5224, 0x5a3014, 0x3a2010, 255);
-    if (green) disc(cx, cy, 6.5f, 0xc8ffb0, 0x4fcf3f, 0x1f8a2a, 255);
-    else disc(cx, cy, 6.5f, 0xffb0a0, 0xe0382c, 0x8a1810, 255);
-    rr(cx - 3.4f, cy - 4.6f, 5.5f, 1.7f, 0.85f, 0, 0xffffff, 0xffffff, 120);
-}
-
 /* Signed distance from (px, py) to a triangle (negative inside); the usual exact formula. */
 static float sd_tri(float px, float py, const float *t)
 {
@@ -491,6 +464,46 @@ static void selector(int cx, int cy2, const char *val)
     arrow_btn(px + (float)pw + 2.0f + 6.5f, cy, 1);
 }
 
+/* A column heading with a brass rule under it. */
+static void heading(int x, int w, const char *s)
+{
+    text(0, x + 6, 2 * 110, s, WOOD, 255);
+    fill(x, 119, w, 1, BRASS, 150);
+}
+
+/* Draws s in the body face, or in the small face when it would not fit in w. */
+static void text_fit(int x, int cy2, int w, const char *s, u32 col)
+{
+    text(text_w(0, s) <= w ? 0 : 1, x, cy2, s, col, 255);
+}
+
+/* How many of something an item slot holds, on a small plank in its lower right corner. */
+static void badge(int rx, int by, int n)
+{
+    char d[8], t[8];
+    int m = 0, k = 0;
+    while (n > 0 && m < 7) { d[m++] = (char)('0' + n % 10); n /= 10; }
+    while (m > 0) t[k++] = d[--m];
+    t[k] = 0;
+    int w = text_w(3, t) + 6;
+    rr((float)(rx - w), (float)(by - 11), (float)w, 11, 3, 0, 0x24170c, 0x4a3320, 235);
+    text_c(3, rx - w / 2, 2 * by - 11, t, CREAMC);
+}
+
+/* A place or spot list row; focus 2 = the cursor is here, 1 = the cursor is in the other pane. */
+static void list_row(int x, int y, int w, int focus, const char *s, u32 col)
+{
+    if (focus == 2) sel_box((float)x, (float)y, (float)w, 21);
+    else if (focus == 1) rr((float)x, (float)y, (float)w, 21, 4, 0, WOOD, WOOD, 45);
+    text_fit(x + 12, 2 * y + 21, w - 32, s, col);
+}
+
+static void scrollbar(int x, int y, int h, int at, int n)
+{
+    rr((float)x, (float)y, 4, (float)h, 2, 0, WOOD, WOOD, 51);
+    rr((float)x, (float)y + (float)(h - 30) * (float)at / (float)(n - 1), 4, 30, 2, 0, WOOD, WOOD, 255);
+}
+
 /* One hint in the footer: a round button glyph per key, then a label. Returns where the next hint starts. */
 static int hint(int x, const char *keys, const char *label)
 {
@@ -529,33 +542,38 @@ static void paint_panel(void)
 #endif
     text_r(3, 492, 96, WF_VERSION, 0x7a6234);
 
+    for (int e = 0; e < 2; e++) {
+        float x = e ? 479.0f : 46.0f;
+        plate(x, 70.5f, 15, 15, 7.5f);
+        text_c(3, (int)(x + 8.0f), 156, e ? "R" : "L", EDGE);
+    }
     for (int t = 0; t < TABS; t++) {
-        float x = 46.0f + (float)t * 113.5f;
-        if (t == g_tab) {
-            plate(x, 64, 107.5f, 28, 14);
-        } else {
-            rr(x, 64, 107.5f, 28, 14, 0, WOOD, WOOD, 41);
-        }
-        draw_icon((int)(x + 4.0f), 68, 20, ICON_TAB_PLAYER + t);
-        text(0, (int)(x + 32.0f), 156, nth(tabs_blob, t), t == g_tab ? EDGE : DESC, 255);
+        float x = 66.0f + (float)t * 102.5f;
+        if (t == g_tab) plate(x, 64, 100.5f, 28, 14);
+        draw_icon((int)(x + 4.0f), 66, 24, ICON_TAB_PLAYER + t);
+        text(0, (int)(x + 33.0f), 156, nth(tabs_blob, t), t == g_tab ? EDGE : DESC, 255);
     }
     fill(46, 98, 448, 1, BRASS, 204);
 
     if (g_tab == 0) {
         static const u8 row_icon[PLAYER_ROWS] = {ICON_ROW_GOD, ICON_ROW_MAGIC, ICON_ROW_RUPEES, ICON_ROW_ITEMS, ICON_BOOTS_HOVER, ICON_ROW_CHICKEN, ICON_ROW_FLY, ICON_ROW_SPEED, ICON_ROW_JUMP, ICON_ROW_AGE};
+        heading(46, 220, "Protection and supplies");
+        heading(274, 220, "Movement and form");
         for (int i = 0; i < PLAYER_ROWS; i++) {
-            int y = 100 + i * 16;
-            if (i == g_sel) sel_box(46, (float)y, 448, 16);
-            draw_icon(52, y + 1, 14, row_icon[i]);
-            text(0, 79, 2 * y + 16, row_label(i), INK, 255);
-            if (i < 7) slider(436, (float)y, g_cheat[player_what[i]] ? 1 : 0);
+            int x = i < 5 ? 46 : 274, y = 123 + (i % 5) * 26;
+            if (i == g_sel) sel_box((float)x, (float)y, 220, 25);
+            draw_icon(x + 8, y + 1, 23, row_icon[i]);
+            text(0, x + 38, 2 * y + 25, row_label(i), INK, 255);
+            if (i < 7) slider(x + 174, (float)y + 4.5f, g_cheat[player_what[i]] ? 1 : 0);
             else if (i < 9) {
                 static const char sp_txt[] = "1x\0" "1.5x\0" "2x\0" "3x";
                 static const char jp_txt[] = "1x\0" "2x\0" "3x\0" "5x";
-                selector(456, 2 * y + 16, nth(i == 7 ? sp_txt : jp_txt, (i == 7 ? g_speed : g_jump) & 3));
+                selector(x + 186, 2 * y + 25, nth(i == 7 ? sp_txt : jp_txt, (i == 7 ? g_speed : g_jump) & 3));
+            } else {
+                draw_icon(x + 183, y + 1, 23, g_child_now ? ICON_TAG_CHILD : ICON_TAG_ADULT);
             }
         }
-        text(1, 48, 532, row_desc(g_sel), DESC, 255);
+        text(1, 48, 530, row_desc(g_sel), DESC, 255);
     } else if (g_tab == 1) {
         int top = g_isel / 12 - 1, rows = (ITEM_COUNT + 11) / 12;
         if (top > rows - 4) top = rows - 4;
@@ -568,9 +586,9 @@ static void paint_panel(void)
                 float fx = (float)x, fy = (float)y;
                 rr(fx, fy + 1, 36, 36, 3, 0, 0xfff4d6, 0xfff4d6, 150);          /* light edge under the slot */
                 if (i == g_isel) {
-                    rr(fx, fy, 36, 36, 3, 0, GOLDC, 0xd9bd6a, 140);
-                    rr(fx - 1, fy - 1, 38, 38, 4, 1, GOLDC, GOLDC, 255);
-                    rr(fx, fy, 36, 36, 3, 2.5f, 0x3f2e1c, 0x3f2e1c, 255);
+                    rr(fx, fy, 36, 36, 3, 0, 0xffe9a8, AMB0, 230);
+                    rr(fx - 2, fy - 2, 40, 40, 5, 2.5f, AMB0, AMB1, 255);
+                    rr(fx - 2.5f, fy - 2.5f, 41, 41, 5.5f, 1.0f, EDGE, EDGE, 255);
                 } else {
                     rr(fx, fy, 36, 36, 3, 0, WOOD, WOOD, 52);
                     rr(fx, fy, 36, 36, 3, 1.5f, 0x7a6234, 0x7a6234, 255);
@@ -583,6 +601,7 @@ static void paint_panel(void)
                 g_icon_am = have ? 255 : 82;
                 draw_icon(x + 3, y + 3, 30, ic);
                 g_icon_am = 255;
+                if (ITEM_IS_QTY(i) && have) badge(x + 35, y + 35, g_icount[i]);
             }
         {
             char st[16];
@@ -613,65 +632,66 @@ static void paint_panel(void)
                     for (const char *w = nth(need_txt, need); *w && q < 110; ) ln[q++] = *w++;
                 }
                 ln[q] = 0;
-                text(1, 48, 532, ln, DESC, 255);
+                text(0, 48, 530, ln, INK, 255);
             }
-            text_r(1, 492, 532, st, g_icount[g_isel] > 0 ? GREEN : DESC);
+            text_r(0, 492, 530, st, g_icount[g_isel] > 0 ? GREEN : DESC);
         }
-    } else if (g_tab == 3 && g_tsub) {
+    } else if (g_tab == 3) {
         if (!g_tl_ok) tp_rebuild();
         int place = g_tlist[g_tsel], n = spot_count(place);
-        int top = g_ssel - 3;
-        if (top > n - 6) top = n - 6;
-        if (top < 0) top = 0;
-        text(0, 58, 2 * 104 + 21, nth(tp_names, place), WOOD, 255);
-        fill(58, 124, 424, 1, BRASS, 153);
-        for (int k = 0; k < 6 && top + k < n; k++) {
-            int i = top + k, y = 126 + k * 21;
-            if (i == g_ssel) { sel_box(46, (float)y, 436, 21); arrow(58, (float)y + 6, WOOD); }
-            text(0, 80, 2 * y + 21, nth(spot_names, spot_at(place, i)), INK, 255);
-        }
-        if (!n) text(0, 80, 2 * 126 + 21, "No other spots here at this age.", DESC, 255);
-        if (n > 6) {
-            rr(490, 126, 4, 126, 2, 0, WOOD, WOOD, 51);
-            rr(490, 126.0f + (float)(126 - 30) * (float)g_ssel / (float)(n - 1), 4, 30, 2, 0, WOOD, WOOD, 255);
-        }
-        text(1, 48, 532, "Arrival spots in this place", DESC, 255);
-    } else if (g_tab == 3) {
         int top = g_tsel - 3;
         if (top > TP_COUNT - 7) top = TP_COUNT - 7;
         if (top < 0) top = 0;
-        if (!g_tl_ok) tp_rebuild();
         for (int k = 0; k < 7; k++) {
             int i = top + k, y = 104 + k * 21;
-            if (i == g_tsel) { sel_box(46, (float)y, 436, 21); arrow(58, (float)y + 6, WOOD); }
-            text(0, 80, 2 * y + 21, nth(tp_names, g_tlist[i]), INK, 255);
-            if ((g_tfav >> g_tlist[i]) & 1) draw_icon(458, y + 1, 19, ICON_ROW_STAR);
+            list_row(46, y, 204, i == g_tsel ? (g_tsub ? 1 : 2) : 0, nth(tp_names, g_tlist[i]), INK);
+            if ((g_tfav >> g_tlist[i]) & 1) draw_icon(230, y + 2, 17, ICON_ROW_STAR);
         }
-        rr(490, 104, 4, 147, 2, 0, WOOD, WOOD, 51);
-        rr(490, 104.0f + (float)(147 - 36) * (float)g_tsel / (float)(TP_COUNT - 1), 4, 36, 2, 0, WOOD, WOOD, 255);
-        text(1, 48, 532, g_tsort ? "Sorted by order of discovery" : "Sorted alphabetically", DESC, 255);
+        scrollbar(254, 104, 147, g_tsel, TP_COUNT);
+        fill(265, 104, 1, 147, BRASS, 150);
+        int stop = g_tsub ? g_ssel - 3 : 0;
+        if (stop > n - 7) stop = n - 7;
+        if (stop < 0) stop = 0;
+        for (int k = 0; k < 7 && stop + k < n; k++) {
+            int i = stop + k, y = 104 + k * 21;
+            list_row(272, y, 214, g_tsub && i == g_ssel ? 2 : 0, nth(spot_names, spot_at(place, i)), g_tsub ? INK : DESC);
+        }
+        if (!n) text(1, 284, 2 * 104 + 21, "No other spots at this age.", DESC, 255);
+        if (n > 7) scrollbar(490, 104, 147, g_tsub ? g_ssel : 0, n);
+        text(1, 48, 530, g_tsort ? "Sorted by order of discovery" : "Sorted alphabetically", DESC, 255);
+        text_r(1, 492, 530, "Arrival spots", DESC);
     } else if (g_tab == 2) {
         static const u8 wicon[WORLD_ROWS] = {ICON_ROW_MARK, ICON_ROW_RETURN, ICON_ROW_RETURN, ICON_ROW_TIME, ICON_ROW_CAMERA};
+        heading(46, 220, "Position");
+        heading(274, 220, "Sky and camera");
         for (int i = 0; i < WORLD_ROWS; i++) {
-            int y = 102 + i * 28;
-            if (i == g_wsel) sel_box(46, (float)y, 448, 26);
-            draw_icon(52, y + 3, 19, wicon[i]);
-            text(0, 79, 2 * y + 26, nth(wlabels_blob, i), INK, 255);
-            if (i == 3) {
-                char t[8];
-                t[0] = (char)('0' + g_hour / 10);
-                t[1] = (char)('0' + g_hour % 10);
-                t[2] = ':'; t[3] = '0'; t[4] = '0'; t[5] = 0;
-                selector(456, 2 * y + 26, t);
-            } else if (i == 0) {
-                gem_btn(478, (float)y + 13, g_marked);
-            } else if (i == 2) {
-                gem_btn(478, (float)y + 13, g_has_back);
-            } else if (i == 4) {
-                slider(436, (float)y + 5, g_cheat[5] ? 1 : 0);
+            int x = i < 3 ? 46 : 274, y = 123 + (i < 3 ? i : i - 3) * 43;
+            int dim = (i == 1 && !g_marked) || (i == 2 && !g_has_back);
+            if (i == g_wsel) sel_box((float)x, (float)y, 220, 41);
+            g_icon_am = dim ? 110 : 255;
+            draw_icon(x + 8, y + 6, 29, wicon[i]);
+            g_icon_am = 255;
+            if (i < 3) {
+                const char *state = i == 0 ? (g_marked ? "Position saved" : "Nothing saved yet")
+                                  : i == 1 ? (g_marked ? "To your saved spot" : "Save a position first")
+                                  : !g_has_back ? "No teleport yet"
+                                  : g_back_place >= 0 ? nth(tp_names, g_back_place) : "Before your last teleport";
+                text_fit(x + 44, 2 * y + 28, 172, nth(wlabels_blob, i), dim ? DESC : INK);
+                text(1, x + 44, 2 * y + 62, state, i == 0 && g_marked ? GREEN : DESC, 255);
+            } else {
+                text(0, x + 44, 2 * y + 41, nth(wlabels_blob, i), INK, 255);
+                if (i == 3) {
+                    char t[8];
+                    t[0] = (char)('0' + g_hour / 10);
+                    t[1] = (char)('0' + g_hour % 10);
+                    t[2] = ':'; t[3] = '0'; t[4] = '0'; t[5] = 0;
+                    selector(x + 184, 2 * y + 41, t);
+                } else {
+                    slider(x + 170, (float)y + 12.5f, g_cheat[5] ? 1 : 0);
+                }
             }
         }
-        text(1, 48, 532, nth(wdescs_blob, g_wsel), DESC, 255);
+        text(1, 48, 530, nth(wdescs_blob, g_wsel), DESC, 255);
     }
 
     fill(46, 277, 448, 1, BRASS, 204);
@@ -679,10 +699,9 @@ static void paint_panel(void)
         int x = 48;
         x = hint(x, "A", g_tab == 3 ? "Go" : g_tab == 1 ? "Toggle" : "Select");
         if (g_tab == 1 && ITEM_IS_QTY(g_isel)) { x = hint(x, "X", "Increase"); x = hint(x, "Y", "Decrease"); }
-        if (g_tab == 3 && !g_tsub) { x = hint(x, ">", "Spots"); x = hint(x, "X", "Favorite"); x = hint(x, "Y", "Sort"); }
+        if (g_tab == 3 && !g_tsub) { x = hint(x, ">", "Choose spot"); x = hint(x, "X", "Favorite"); x = hint(x, "Y", "Sort"); }
         x = hint(x, "B", g_tab == 3 && g_tsub ? "Back" : "Close");
         (void)x;
-        hint(492 - (38 + text_w(1, "Tab")), "LR", "Tab");
     }
 
     if (g_dlg) {

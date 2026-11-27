@@ -232,6 +232,14 @@ static int back_capture(u64 a, BackSpot *s)
     return 1;
 }
 
+/* The Teleport place a map belongs to, or -1. */
+static int place_of(const char *banc)
+{
+    for (int i = 0; i < SPOT_COUNT; i++)
+        if (seq(nth(spot_dest, i * 3), banc)) return spot_place[i];
+    return -1;
+}
+
 /* Loads the stored map through one of its arrival spots; back_step() then moves Link to the position. */
 static void do_back(u64 a)
 {
@@ -246,7 +254,7 @@ static void do_back(u64 a)
     int have = back_capture(a, &from);
     g_back_to = g_back;
     if (!do_teleport_spot(a, s)) return;
-    if (have) g_back = from;        /* so the same row goes back and forth */
+    if (have) { g_back = from; g_back_place = place_of(from.banc); }   /* so the same row goes back and forth */
     g_back_phase = 1;
     g_back_ms = now_ms();
 }

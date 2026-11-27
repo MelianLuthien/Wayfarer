@@ -97,6 +97,12 @@ int main(int argc, char **argv)
     g_tsub = 1; g_ssel = 0; paint_panel(); shot(out, "spots");
     g_tsel = 3; g_ssel = 8; paint_panel(); shot(out, "spots2");
     g_tsub = 0; g_tab = 0; g_sel = 4; g_cheat[7] = 1; paint_panel(); shot(out, "fall");
+    g_tab = 3; g_tsel = 2; g_tsub = 0; paint_panel(); shot(out, "tab3");
+    g_tsub = 1; g_ssel = 1; paint_panel(); shot(out, "spots");
+    g_tsub = 0; g_tab = 2; g_wsel = 2; g_marked = 1; g_has_back = 1; g_back_place = 4; paint_panel(); shot(out, "tab2");
+    g_tab = 0; g_sel = 7; paint_panel(); shot(out, "tab0b");
+    g_sel = 0; paint_panel(); shot(out, "tab0");
+    g_tab = 1; g_isel = 12; paint_panel(); shot(out, "tab1");
     g_dlg = 1; paint_panel(); shot(out, "dialog");
     return 0;
 }

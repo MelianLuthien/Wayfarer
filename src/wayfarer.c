@@ -196,6 +196,7 @@ static volatile int g_tsub;      /* 1: showing the arrival spots of the selected
 static volatile int g_ssel;      /* selected spot in that list */
 static volatile int g_child_now = 1;   /* Link's age, refreshed by the actor update */
 static volatile int g_has_back;  /* 1 once a teleport has stored where it started from */
+static volatile int g_back_place = -1;   /* the place that is in, for the World tab; -1 unknown */
 static volatile int g_tsort;     /* 0 alphabetical, 1 order of discovery */
 static volatile u32 g_tfav;      /* bit n: destination n is a favorite (kept for this session only) */
 static u8 g_tlist[TP_COUNT];     /* the Teleport list: destination numbers in the order shown */
@@ -377,14 +378,18 @@ static void menu_input_inner(u64 e)
     if (g_tab == 0) {
         if (e & BIT(B_UP)) g_sel = (g_sel + PLAYER_ROWS - 1) % PLAYER_ROWS;
         if (e & BIT(B_DOWN)) g_sel = (g_sel + 1) % PLAYER_ROWS;
-        if (g_sel == 7) {
+        /* two columns of five; on a stepper Left lowers the value, and at 1x goes back across */
+        if (g_sel == 7 && g_speed) {
             if (e & BIT(B_LEFT)) request(60);
-            if (e & BIT(B_RIGHT)) request(61);
-        }
-        if (g_sel == 8) {
+        } else if (g_sel == 8 && g_jump) {
             if (e & BIT(B_LEFT)) request(62);
-            if (e & BIT(B_RIGHT)) request(63);
+        } else if ((e & BIT(B_LEFT)) && g_sel >= 5) {
+            g_sel -= 5;
+            return;
         }
+        if (g_sel == 7 && (e & BIT(B_RIGHT))) request(61);
+        else if (g_sel == 8 && (e & BIT(B_RIGHT))) request(63);
+        else if ((e & BIT(B_RIGHT)) && g_sel < 5) g_sel += 5;
         if (e & BIT(B_A)) request(player_what[g_sel]);
     } else if (g_tab == 1) {
         int s = g_isel;
@@ -410,7 +415,7 @@ static void menu_input_inner(u64 e)
         if (!g_tl_ok) tp_rebuild();
         if (e & BIT(B_UP)) g_tsel = (g_tsel + TP_COUNT - 1) % TP_COUNT;
         if (e & BIT(B_DOWN)) g_tsel = (g_tsel + 1) % TP_COUNT;
-        if (e & BIT(B_RIGHT)) { g_tsub = 1; g_ssel = 0; return; }
+        if ((e & BIT(B_RIGHT)) && spot_count(g_tlist[g_tsel])) { g_tsub = 1; g_ssel = 0; return; }
         if (e & BIT(B_X)) { g_tfav ^= 1u << g_tlist[g_tsel]; tp_rebuild(); fav_save(); }
         if (e & BIT(B_Y)) { g_tsort = !g_tsort; tp_rebuild(); fav_save(); }
         if (e & BIT(B_A)) request(50);

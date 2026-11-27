@@ -294,6 +294,7 @@ static int do_teleport_spot(u64 link_actor, int s)
     return do_travel(link_actor, nth(spot_dest, s * 3), nth(spot_dest, s * 3 + 1), nth(spot_dest, s * 3 + 2));
 }
 
+static int place_of(const char *banc);
 #include "cheats2.h"
 #include "cheats3.h"
 
@@ -362,7 +363,7 @@ void wf_actor_pre(void *owner)
             BackSpot from;
             int have = back_capture(a, &from);
             int ok = req > TP_SPOT ? do_teleport_spot(a, req - TP_SPOT - 1) : do_teleport(a, req - 1);
-            if (ok && have) { g_back = from; g_has_back = 1; g_back_phase = 0; }
+            if (ok && have) { g_back = from; g_has_back = 1; g_back_phase = 0; g_back_place = place_of(from.banc); }
         }
     }
 
