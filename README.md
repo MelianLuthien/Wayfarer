@@ -92,8 +92,8 @@ You need the game (title ID `0400486024DEC000`, version **1.1.1**, build ID `E0F
 | Input | Action |
 | --- | --- |
 | **R3** | Open or close the menu |
-| **D-pad Up / Down** | Move the selection |
-| **D-pad Left / Right** | Move between the two columns on Player; change a value (speed, jump, hour), with Left at 1x crossing back; on Teleport, Right moves to a place's spots and Left goes back |
+| **D-pad Up / Down** | Move the selection (hold to keep moving) |
+| **D-pad Left / Right** | Move between the two columns on Player and World; change a value (speed, jump, hour), with Left at 1x crossing back; on Teleport, Right moves to a place's spots and Left goes back |
 | **A** | Switch the selected cheat on or off, or run the selected action |
 | **B** | Close the menu (in a list of spots, go back) |
 | **L / R** | Previous / next tab |

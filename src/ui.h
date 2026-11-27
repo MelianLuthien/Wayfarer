@@ -59,6 +59,15 @@ static void fill(int lx, int ly, int lw, int lh, u32 c, int a)
 static void paint_bg(void)
 {
     int S = g_S;
+    if (S == 2) {   /* the art's own size: a plain copy */
+        for (int y = 0; y < g_hpx; y++) {
+            const u8 *a = wf_panel_blob + (long)y * PANEL_SRC_W * 3;
+            u32 *p = (u32 *)(g_px + y * g_pitch);
+            for (int x = 0; x < g_wpx; x++, a += 3)
+                p[x] = 0xff000000u | ((u32)a[0] << (8 * g_ri)) | ((u32)a[1] << 8) | ((u32)a[2] << (8 * g_bi));
+        }
+        return;
+    }
     for (int y = 0; y < g_hpx; y++) {
         int sy = ((2 * y + 1) * 256) / S - 128;
         int y0 = sy >> 8, fy = sy & 255, y1 = y0 + 1;
@@ -265,7 +274,7 @@ static void text_r(int f, int rx, int cy2, const char *s, u32 col)
 #endif
 #ifndef ICON_COUNT
 #define ICON_COUNT 0
-#define ICON_PX 64
+#define ICON_PX 96
 #endif
 
 static int g_icon_am = 255;   /* alpha of the next icons, 0..255 */
@@ -279,71 +288,71 @@ static int px_a(const u8 *src, int x, int y, int c)
     return src[(y * ICON_PX + x) * 4 + c];
 }
 
-/* Draws icon idx into a sz x sz logical square: box filter when shrinking, bilinear when growing.
- * Colours are weighted by alpha so transparent pixels do not leak their colour into the edges. */
+/* Draws an sw x sh RGBA picture into dw x dh device pixels at (dx, dy), shrinking it: every source
+ * pixel counts by the share of it that falls inside the destination pixel, which keeps edges smooth
+ * at any ratio. Colours are weighted by alpha so transparent pixels do not leak into the outline. */
+static void shrink(const u8 *src, int sw, int sh, int dx, int dy, int dw, int dh, int am)
+{
+    for (int y = 0; y < dh; y++) {
+        int y0 = y * sh, y1 = y0 + sh;            /* in units of 1 / dh source pixels */
+        for (int x = 0; x < dw; x++) {
+            int x0 = x * sw, x1 = x0 + sw;
+            long long sa = 0, sr = 0, sg = 0, sb = 0;
+            for (int j = y0 / dh; j * dh < y1; j++) {
+                int wy = (y1 < (j + 1) * dh ? y1 : (j + 1) * dh) - (y0 > j * dh ? y0 : j * dh);
+                for (int i = x0 / dw; i * dw < x1; i++) {
+                    int wx = (x1 < (i + 1) * dw ? x1 : (i + 1) * dw) - (x0 > i * dw ? x0 : i * dw);
+                    const u8 *q = src + ((long)j * sw + i) * 4;
+                    int a = q[3] * wx * wy;
+                    sa += a;
+                    sr += (long long)q[0] * a;
+                    sg += (long long)q[1] * a;
+                    sb += (long long)q[2] * a;
+                }
+            }
+            if (!sa) continue;
+            blend(dx + x, dy + y, (int)(sr / sa), (int)(sg / sa), (int)(sb / sa), (int)(sa / ((long long)sw * sh)) * am / 255);
+        }
+    }
+}
+
+/* Draws icon idx into a sz x sz logical square: area average when shrinking, bilinear when growing. */
 static void draw_icon(int lx, int ly, int sz, int idx)
 {
     if (idx < 0 || idx >= ICON_COUNT) return;
     const u8 *src = wf_icon_blob + (long)idx * ICON_PX * ICON_PX * 4;
     int d = sz * g_S;
+    if (d <= ICON_PX) {
+        shrink(src, ICON_PX, ICON_PX, lx * g_S, ly * g_S, d, d, g_icon_am);
+        return;
+    }
     for (int y = 0; y < d; y++) {
         for (int x = 0; x < d; x++) {
-            long sa = 0, sr = 0, sg = 0, sb = 0, wsum = 0;
-            if (d < ICON_PX) {
-                int x0 = x * ICON_PX / d, x1 = (x + 1) * ICON_PX / d;
-                int y0 = y * ICON_PX / d, y1 = (y + 1) * ICON_PX / d;
-                if (x1 <= x0) x1 = x0 + 1;
-                if (y1 <= y0) y1 = y0 + 1;
-                for (int yy = y0; yy < y1; yy++)
-                    for (int xx = x0; xx < x1; xx++) {
-                        int a = px_a(src, xx, yy, 3);
-                        sa += a; wsum++;
-                        sr += px_a(src, xx, yy, 0) * a;
-                        sg += px_a(src, xx, yy, 1) * a;
-                        sb += px_a(src, xx, yy, 2) * a;
-                    }
-                if (!sa) continue;
-                blend(lx * g_S + x, ly * g_S + y, (int)(sr / sa), (int)(sg / sa), (int)(sb / sa), (int)(sa / wsum) * g_icon_am / 255);
-            } else {
-                int sx = ((2 * x + 1) * ICON_PX * 128) / d - 128;
-                int sy = ((2 * y + 1) * ICON_PX * 128) / d - 128;
-                int xi = sx >> 8, fx = sx & 255, yi = sy >> 8, fy = sy & 255;
-                for (int k = 0; k < 4; k++) {
-                    int ox = xi + (k & 1), oy = yi + (k >> 1);
-                    int w = ((k & 1) ? fx : 256 - fx) * ((k >> 1) ? fy : 256 - fy) >> 8;
-                    int a = px_a(src, ox, oy, 3) * w;
-                    sa += a; wsum += w;
-                    sr += px_a(src, ox, oy, 0) * (long)a;
-                    sg += px_a(src, ox, oy, 1) * (long)a;
-                    sb += px_a(src, ox, oy, 2) * (long)a;
-                }
-                if (!sa) continue;
-                blend(lx * g_S + x, ly * g_S + y, (int)(sr / sa), (int)(sg / sa), (int)(sb / sa), (int)(sa / (wsum ? wsum : 1)) * g_icon_am / 255);
+            long long sa = 0, sr = 0, sg = 0, sb = 0, wsum = 0;
+            int sx = ((2 * x + 1) * ICON_PX * 128) / d - 128;
+            int sy = ((2 * y + 1) * ICON_PX * 128) / d - 128;
+            int xi = sx >> 8, fx = sx & 255, yi = sy >> 8, fy = sy & 255;
+            for (int k = 0; k < 4; k++) {
+                int ox = xi + (k & 1), oy = yi + (k >> 1);
+                int w = ((k & 1) ? fx : 256 - fx) * ((k >> 1) ? fy : 256 - fy) >> 8;
+                int a = px_a(src, ox, oy, 3) * w;
+                sa += a; wsum += w;
+                sr += px_a(src, ox, oy, 0) * (long long)a;
+                sg += px_a(src, ox, oy, 1) * (long long)a;
+                sb += px_a(src, ox, oy, 2) * (long long)a;
             }
+            if (!sa) continue;
+            blend(lx * g_S + x, ly * g_S + y, (int)(sr / sa), (int)(sg / sa), (int)(sb / sa), (int)(sa / (wsum ? wsum : 1)) * g_icon_am / 255);
         }
     }
 }
 
-/* The owner's logo, drawn into a box lw x lh logical (its blob is LOGO_W x LOGO_H); area average. */
+/* The owner's logo, drawn into a box lh logical high (its blob is LOGO_W x LOGO_H). */
 static void draw_logo(int lx, int ly, int lh)
 {
 #if LOGO_W > 0
-    int dh = lh * g_S, dw = dh * LOGO_W / LOGO_H;
-    for (int y = 0; y < dh; y++)
-        for (int x = 0; x < dw; x++) {
-            int x0 = x * LOGO_W / dw, x1 = (x + 1) * LOGO_W / dw, y0 = y * LOGO_H / dh, y1 = (y + 1) * LOGO_H / dh;
-            if (x1 <= x0) x1 = x0 + 1;
-            if (y1 <= y0) y1 = y0 + 1;
-            long sa = 0, sr = 0, sg = 0, sb = 0, n = 0;
-            for (int yy = y0; yy < y1; yy++)
-                for (int xx = x0; xx < x1; xx++) {
-                    const u8 *q = wf_logo_blob + ((long)yy * LOGO_W + xx) * 4;
-                    sa += q[3]; n++;
-                    sr += q[0] * (long)q[3]; sg += q[1] * (long)q[3]; sb += q[2] * (long)q[3];
-                }
-            if (!sa) continue;
-            blend(lx * g_S + x, ly * g_S + y, (int)(sr / sa), (int)(sg / sa), (int)(sb / sa), (int)(sa / n));
-        }
+    int dh = lh * g_S;
+    shrink(wf_logo_blob, LOGO_W, LOGO_H, lx * g_S, ly * g_S, dh * LOGO_W / LOGO_H, dh, 255);
 #else
     (void)lx; (void)ly; (void)lh;
 #endif

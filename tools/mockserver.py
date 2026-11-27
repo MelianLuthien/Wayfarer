@@ -12,7 +12,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MOCK = os.path.join(ROOT, "build", "mock")
 ART = os.path.join(ROOT, "build", "art")
 FILES = {"/menu.wasm": os.path.join(MOCK, "menu.wasm")}
-for n in ("fonts.bin", "panel.bin", "icons64.bin", "logo.bin"):
+for n in ("fonts.bin", "panel.bin", "icons.bin", "logo.bin"):
     FILES["/" + n] = os.path.join(ART, n)
 
 PAGE = r"""<!doctype html><meta charset=utf-8><title>Wayfarer menu, playable</title>
@@ -40,7 +40,7 @@ function draw(){const p=ex.wf_paint();ctx.putImageData(new ImageData(new Uint8Cl
 function press(b,rec=true){ex.wf_key(b);if(rec){log.push(b);try{sessionStorage.wflog=JSON.stringify(log)}catch(e){}}draw()}
 async function load(){
  const get=async u=>new Uint8Array(await (await fetch(u+"?t="+stamp,{cache:"no-store"})).arrayBuffer());
- const [w,f,p,i,l]=await Promise.all(["/menu.wasm","/fonts.bin","/panel.bin","/icons64.bin","/logo.bin"].map(get));
+ const [w,f,p,i,l]=await Promise.all(["/menu.wasm","/fonts.bin","/panel.bin","/icons.bin","/logo.bin"].map(get));
  const inst=await WebAssembly.instantiate(w,{});ex=inst.instance.exports;
  const put=d=>{const q=ex.wf_alloc(d.length);new Uint8Array(ex.memory.buffer,q,d.length).set(d);return q};
  ex.wf_setup(put(f),put(p),put(i),put(l));

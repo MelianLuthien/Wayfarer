@@ -73,7 +73,7 @@ int main(int argc, char **argv)
     g_S = atoi(argv[3]);
     wf_font_blob = slurp(art, "fonts.bin");
     wf_panel_blob = slurp(art, "panel.bin");
-    wf_icon_blob = slurp(art, "icons64.bin");
+    wf_icon_blob = slurp(art, "icons.bin");
     wf_logo_blob = slurp(art, "logo.bin");
     g_wpx = PW * g_S;
     g_hpx = PH * g_S;

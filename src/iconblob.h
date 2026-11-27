@@ -1,4 +1,4 @@
-/* The icon art, embedded in read-only data. The file is build/art/icons64.bin (see tools/packicons.py),
+/* The icon art, embedded in read-only data. The file is build/art/icons.bin (see tools/packicons.py),
    found through the -I path build.py passes. Code reaches it through PC-relative addressing, so
    nothing here needs relocation. */
 __asm__(
@@ -6,7 +6,7 @@ __asm__(
     ".balign 16\n"
     ".global wf_icon_blob\n"
     "wf_icon_blob:\n"
-    ".incbin \"icons64.bin\"\n"
+    ".incbin \"icons.bin\"\n"
     ".global wf_icon_blob_end\n"
     "wf_icon_blob_end:\n"
     ".previous\n");

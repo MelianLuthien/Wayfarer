@@ -49,7 +49,7 @@ def main():
         import shutil
         shutil.copytree(os.path.join(ROOT, "art"), art_out, dirs_exist_ok=True)
 
-    # Pack the icon art into build/art/icons64.bin and src/icons.h (empty when there is no art yet).
+    # Pack the icon art into build/art/icons.bin and src/icons.h (empty when there is no art yet).
     subprocess.run([sys.executable, os.path.join(ROOT, "tools", "packicons.py")], check=True)
     subprocess.run([sys.executable, os.path.join(ROOT, "tools", "genfont.py")], check=True)
     subprocess.run([sys.executable, os.path.join(ROOT, "tools", "packframe.py")], check=True)

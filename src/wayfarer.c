@@ -406,9 +406,14 @@ static void menu_input_inner(u64 e)
     } else if (g_tab == 2) {
         if (e & BIT(B_UP)) g_wsel = (g_wsel + WORLD_ROWS - 1) % WORLD_ROWS;
         if (e & BIT(B_DOWN)) g_wsel = (g_wsel + 1) % WORLD_ROWS;
+        /* rows 0..2 are the left column, 3..4 the right one; on the time stepper Left and Right set the hour */
         if (world_what[g_wsel] == 100) {
             if (e & BIT(B_LEFT)) g_hour = (g_hour + 23) % 24;
             if (e & BIT(B_RIGHT)) g_hour = (g_hour + 1) % 24;
+        } else if ((e & BIT(B_RIGHT)) && g_wsel < 3) {
+            g_wsel = g_wsel ? 4 : 3;
+        } else if ((e & BIT(B_LEFT)) && g_wsel >= 3) {
+            g_wsel = 1;
         }
         if (e & BIT(B_A)) request(world_what[g_wsel]);
     } else if (g_tab == 3) {
@@ -459,6 +464,13 @@ static void pause_sync(void)
 static void paused_step(void);   /* cheats.h: what the menu still does while Link's update is stopped */
 static u64 g_prev[5];       /* previous buttons per hooked input function */
 
+/* The buttons the menu reacts to, and the ones that repeat while held. */
+#define DPAD_BITS (BIT(B_LEFT) | BIT(B_UP) | BIT(B_RIGHT) | BIT(B_DOWN))
+#define MENU_BITS (DPAD_BITS | BIT(B_A) | BIT(B_B) | BIT(B_X) | BIT(B_Y) | BIT(B_R3) | BIT(B_L) | BIT(B_R))
+#define REPEAT_FIRST_MS 300
+#define REPEAT_NEXT_MS 90
+static u64 g_repeat_at[5];  /* when a held direction acts again */
+
 /* Offsets (from main) of the five input functions the hooks call through to. */
 const u64 wf_npad_fn[5] = {0x3c427f0, 0x3c42810, 0x3c42820, 0x3c42800, 0x3c42830};
 
@@ -483,7 +495,13 @@ long wf_npad(void *out, int count, const u32 *id, u64 fn_off, u64 idx)
             g_stk[0] = *(int *)(o + 0x10); g_stk[1] = *(int *)(o + 0x14);
             g_stk[2] = *(int *)(o + 0x18); g_stk[3] = *(int *)(o + 0x1c);
             g_held = b;
-            if (e) menu_input(e);
+            if (e & DPAD_BITS) {
+                g_repeat_at[idx] = now_ms() + REPEAT_FIRST_MS;
+            } else if (g_open && (b & DPAD_BITS) && now_ms() >= g_repeat_at[idx]) {
+                g_repeat_at[idx] = now_ms() + REPEAT_NEXT_MS;
+                e |= b & DPAD_BITS;
+            }
+            if (e & MENU_BITS) menu_input(e);
         } else {
             g_prev[idx] = 0;
         }
@@ -710,6 +728,61 @@ static void rec_submit(void *queue, int i)
 #endif
 #include "ui.h"
 
+/* The GPU reads the pool, so the emulator watches it: every CPU write there costs far more than a
+ * write to ordinary memory, and painting straight into it stalled a frame for over 100 ms. The panel
+ * is therefore painted into g_work and only the 64-byte pieces that changed are copied to the pool;
+ * g_mirror remembers what the pool holds, so the pool is never read back. */
+#define SHADOW_BYTES 0x2D4000   /* 1080 x 680 at scale 2; a larger scale paints into the pool */
+static u8 g_work[SHADOW_BYTES] __attribute__((aligned(64)));
+static u8 g_mirror[SHADOW_BYTES] __attribute__((aligned(64)));
+
+/* Copies what changed in g_work to the pool; returns the number of bytes written. */
+static u64 upload_changes(u64 bytes, int all)
+{
+    u64 *pool = (u64 *)(g_cpu + BUF_OFF), *work = (u64 *)g_work, *mirror = (u64 *)g_mirror;
+    u64 first = bytes, last = 0, wrote = 0;
+    for (u64 at = 0; at < bytes; at += 64) {
+        u64 *w = work + at / 8, *m = mirror + at / 8, differ = (u64)all;
+        for (int i = 0; i < 8; i++) differ |= w[i] ^ m[i];
+        if (!differ) continue;
+        for (int i = 0; i < 8; i++) { m[i] = w[i]; pool[at / 8 + i] = w[i]; }
+        if (at < first) first = at;
+        last = at + 64;
+        wrote += 64;
+    }
+    if (wrote) n_mpFlush(g_pool, BUF_OFF + first, last - first);
+    return wrote;
+}
+
+static void repaint(long stride, int S, int w, int h)
+{
+    static int mirrored_stride;   /* 0 while the pool holds something g_mirror does not know */
+    static int told;
+    u64 bytes = ((u64)stride * h + 63) & ~63ull;
+    int shadow = bytes <= SHADOW_BYTES;
+    u64 start = now_ms();
+    g_px = shadow ? g_work : g_cpu + BUF_OFF;
+    g_pitch = (int)stride;
+    g_S = S;
+    g_wpx = w;
+    g_hpx = h;
+    paint_panel();
+    u64 painted_at = now_ms(), wrote = bytes;
+    if (shadow) {
+        wrote = upload_changes(bytes, mirrored_stride != (int)stride);
+        mirrored_stride = (int)stride;
+    } else {
+        n_mpFlush(g_pool, BUF_OFF, (u64)stride * h);
+        mirrored_stride = 0;
+    }
+    if (told < 12) {
+        told++;
+        dbgx("paint ms", painted_at - start);
+        dbgx("upload ms", now_ms() - painted_at);
+        dbgx("upload bytes", wrote);
+    }
+}
+
 static void draw_menu(void *queue, void *tex, void *win)
 {
     if (g_fail) return;
@@ -770,13 +843,7 @@ static void draw_menu(void *queue, void *tex, void *win)
     static int painted = -1;
     if (painted != g_gen) {
         painted = g_gen;
-        g_px = g_cpu + BUF_OFF;
-        g_pitch = (int)stride;
-        g_S = S;
-        g_wpx = w;
-        g_hpx = h;
-        paint_panel();
-        n_mpFlush(g_pool, BUF_OFF, (u64)stride * h);
+        repaint(stride, S, w, h);
     }
 
     /* 3: copy it onto the screen. */
