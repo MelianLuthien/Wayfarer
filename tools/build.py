@@ -30,6 +30,36 @@ def elf_sections(data):
     return out
 
 
+def check_no_address_tables(zig, link_cmd, obj):
+    """The module is loaded at a random address and nothing relocates its pointers, so a table of addresses in
+    its data reads the wrong memory in game (the host render still looks right). The compiler makes such tables
+    on its own, e.g. from a chain of ?: over several strings or variables. Fail the build if there is one."""
+    flags = link_cmd[2:link_cmd.index("-nostdlib")]
+    subprocess.run([zig, "cc", "-c"] + flags + ["-o", obj, link_cmd[-1]], check=True)
+    d = open(obj, "rb").read()
+    shoff = struct.unpack_from("<Q", d, 0x28)[0]
+    es, n, sx = struct.unpack_from("<HHH", d, 0x3A)
+    secs = [struct.unpack_from("<IIQQQQIIQQ", d, shoff + i * es) for i in range(n)]
+
+    def name(table, off):
+        start = secs[table][4] + off
+        return d[start:d.index(b"\0", start)].decode()
+
+    bad = []
+    for s in secs:
+        if s[1] != 4:  # SHT_RELA
+            continue
+        target = name(sx, secs[s[7]][0])
+        if not target.startswith((".text", ".rodata", ".data")) or target in (".data.mod0", ".text.entry"):
+            continue  # those two hold the loader's own tables, which are offsets by design
+        for off in range(s[4], s[4] + s[5], 24):
+            at, info = struct.unpack_from("<QQ", d, off)
+            if info & 0xFFFFFFFF in (257, 258, 259):  # R_AARCH64_ABS64, ABS32, ABS16
+                bad.append("%s+%#x" % (target, at))
+    if bad:
+        sys.exit("absolute addresses in the module (no relocation will fix them): " + ", ".join(bad))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--zig", default=os.environ.get("ZIG", "zig"))
@@ -65,6 +95,7 @@ def main():
         "-Wl,--build-id=none", "-o", elf, os.path.join(ROOT, "src", "wayfarer.c"),
     ]
     subprocess.run(cmd, check=True)
+    check_no_address_tables(args.zig, cmd, os.path.join(build, "wayfarer.o"))
 
     data = open(elf, "rb").read()
     secs = elf_sections(data)

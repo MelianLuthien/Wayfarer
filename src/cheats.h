@@ -98,7 +98,6 @@ static void refill_items(void *pm)
         const char *np[2];
         np[0] = np[1] = item_name(i);
         int n = count(pm, np, 0, 0);
-        trace(i == 0 ? "item arrow count" : i == 1 ? "item bomb count" : i == 2 ? "item seed count" : i == 3 ? "item nut count" : i == 4 ? "item stick count" : "item bombchu count", 10 + i, (u64)(long)n);
         if (n < 0) continue;
         u32 bit = 1u << i;
         if (n != 0) g_owned[child] |= bit;
@@ -108,7 +107,6 @@ static void refill_items(void *pm)
         }
         if (!(g_owned[child] & bit)) continue;
         int max = cap(pm, np, 0, 0);
-        trace(i == 0 ? "item arrow cap" : i == 1 ? "item bomb cap" : i == 2 ? "item seed cap" : i == 3 ? "item nut cap" : i == 4 ? "item stick cap" : "item bombchu cap", 20 + i, (u64)(long)max);
         if (max - n > 0 && max <= 0x3e7) add(pm, np, 0, max - n, 0, 0, 0, 0, 0);
     }
 }

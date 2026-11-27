@@ -221,12 +221,15 @@ volatile int g_item_req;         /* (item * 256 + op) + 1: served on the game th
 static volatile int g_icount[ITEM_COUNT];   /* what the pouch holds, refreshed while the Items tab is open */
 extern volatile int g_tp_req;    /* set here, served on the game thread (cheats.h) */
 static volatile int g_cheat[10]; /* God, Rupees, Items, Magic, Flight, Free camera, Chicken gravity, No fall damage, One Hit Kill, Noclip */
-static volatile int g_dmg;       /* damage multiplier, 0..3: 1x, 2x, 4x, 8x */
-static volatile int g_fspeed;    /* flight speed, 0..3: 1x, 2x, 3x, 5x */
+/* The four steppers' positions, in the order of their rows. One array, because picking between separate
+ * variables made the compiler build a table of their addresses, which is wrong once the module is moved. */
+static volatile int g_step[4];
+#define g_speed  g_step[0]   /* 0..3: 1x, 1.5x, 2x, 3x */
+#define g_jump   g_step[1]   /* 0..3: 1x, 2x, 3x, 5x */
+#define g_fspeed g_step[2]   /* flight speed, 0..3: 1x, 2x, 3x, 5x */
+#define g_dmg    g_step[3]   /* damage multiplier, 0..3: 1x, 2x, 4x, 8x */
 static const char *volatile g_hit_name;   /* the last enemy whose damage was changed, for the log */
 static volatile int g_msel;      /* selected Movement row */
-static volatile int g_speed;     /* 0..3: 1x, 1.5x, 2x, 3x */
-static volatile int g_jump;      /* 0..3: 1x, 2x, 3x, 5x */
 static volatile int g_stk[4];    /* raw sticks: left x, y, right x, y (before the game sees them) */
 static volatile u64 g_held;      /* raw buttons held */
 
@@ -408,7 +411,7 @@ static int is_stepper(int what) { return what > 60 && what < 100; }
 /* The position (0..3) of the stepper that `what` raises. */
 static int step_value(int what)
 {
-    return (what == 61 ? g_speed : what == 63 ? g_jump : what == 65 ? g_fspeed : g_dmg) & 3;
+    return g_step[((what - 61) >> 1) & 3] & 3;   /* rows 61, 63, 65, 67 */
 }
 
 static void menu_input_inner(u64 e)
