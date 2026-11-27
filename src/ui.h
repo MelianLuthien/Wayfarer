@@ -21,6 +21,28 @@ static int g_S;        /* integer scale */
 static int g_wpx, g_hpx;
 static int g_ri, g_bi; /* byte index of red and blue */
 
+/* Drawing is limited to this rectangle (device pixels), so a change in one place can be repainted
+ * without paying for the whole panel. Every primitive clamps its loops to it. */
+static int g_cx0, g_cy0, g_cx1, g_cy1;
+
+static void clip_to(int lx, int ly, int lw, int lh)
+{
+    g_cx0 = lx * g_S; g_cy0 = ly * g_S; g_cx1 = (lx + lw) * g_S; g_cy1 = (ly + lh) * g_S;
+    if (g_cx0 < 0) g_cx0 = 0;
+    if (g_cy0 < 0) g_cy0 = 0;
+    if (g_cx1 > g_wpx) g_cx1 = g_wpx;
+    if (g_cy1 > g_hpx) g_cy1 = g_hpx;
+}
+
+/* Narrows the device-pixel box [x0, x1) x [y0, y1) to the clip rectangle. */
+static void clamp_box(int *x0, int *y0, int *x1, int *y1)
+{
+    if (*x0 < g_cx0) *x0 = g_cx0;
+    if (*y0 < g_cy0) *y0 = g_cy0;
+    if (*x1 > g_cx1) *x1 = g_cx1;
+    if (*y1 > g_cy1) *y1 = g_cy1;
+}
+
 #define CR(c) (((c) >> 16) & 255)
 #define CG(c) (((c) >> 8) & 255)
 #define CB(c) ((c) & 255)
@@ -37,7 +59,7 @@ static int g_ri, g_bi; /* byte index of red and blue */
 
 static void blend(int x, int y, int r, int g, int b, int a)
 {
-    if (x < 0 || y < 0 || x >= g_wpx || y >= g_hpx || a <= 0) return;
+    if (x < g_cx0 || y < g_cy0 || x >= g_cx1 || y >= g_cy1 || a <= 0) return;
     u8 *p = g_px + y * g_pitch + x * 4;
     int ia = 255 - a;
     p[g_ri] = (u8)((p[g_ri] * ia + r * a) / 255);
@@ -49,8 +71,10 @@ static void blend(int x, int y, int r, int g, int b, int a)
 static void fill(int lx, int ly, int lw, int lh, u32 c, int a)
 {
     int S = g_S;
-    for (int y = ly * S; y < (ly + lh) * S; y++)
-        for (int x = lx * S; x < (lx + lw) * S; x++) blend(x, y, CR(c), CG(c), CB(c), a);
+    int x0 = lx * S, y0 = ly * S, x1 = (lx + lw) * S, y1 = (ly + lh) * S;
+    clamp_box(&x0, &y0, &x1, &y1);
+    for (int y = y0; y < y1; y++)
+        for (int x = x0; x < x1; x++) blend(x, y, CR(c), CG(c), CB(c), a);
 }
 
 /* ---- background ---------------------------------------------------------- */
@@ -60,15 +84,15 @@ static void paint_bg(void)
 {
     int S = g_S;
     if (S == 2) {   /* the art's own size: a plain copy */
-        for (int y = 0; y < g_hpx; y++) {
-            const u8 *a = wf_panel_blob + (long)y * PANEL_SRC_W * 3;
+        for (int y = g_cy0; y < g_cy1; y++) {
+            const u8 *a = wf_panel_blob + ((long)y * PANEL_SRC_W + g_cx0) * 3;
             u32 *p = (u32 *)(g_px + y * g_pitch);
-            for (int x = 0; x < g_wpx; x++, a += 3)
+            for (int x = g_cx0; x < g_cx1; x++, a += 3)
                 p[x] = 0xff000000u | ((u32)a[0] << (8 * g_ri)) | ((u32)a[1] << 8) | ((u32)a[2] << (8 * g_bi));
         }
         return;
     }
-    for (int y = 0; y < g_hpx; y++) {
+    for (int y = g_cy0; y < g_cy1; y++) {
         int sy = ((2 * y + 1) * 256) / S - 128;
         int y0 = sy >> 8, fy = sy & 255, y1 = y0 + 1;
         if (y0 < 0) y0 = 0;
@@ -76,7 +100,7 @@ static void paint_bg(void)
         if (y0 > PANEL_SRC_H - 1) y0 = PANEL_SRC_H - 1;
         if (y1 > PANEL_SRC_H - 1) y1 = PANEL_SRC_H - 1;
         u8 *row = g_px + y * g_pitch;
-        for (int x = 0; x < g_wpx; x++) {
+        for (int x = g_cx0; x < g_cx1; x++) {
             int sx = ((2 * x + 1) * 256) / S - 128;
             int x0 = sx >> 8, fx = sx & 255, x1 = x0 + 1;
             if (x0 < 0) x0 = 0;
@@ -114,10 +138,7 @@ static void rr(float x, float y, float w, float h, float rad, float th, u32 c0, 
     int S = g_S;
     int ix0 = (int)((x - 1.0f) * S), ix1 = (int)((x + w + 1.0f) * S) + 1;
     int iy0 = (int)((y - 1.0f) * S), iy1 = (int)((y + h + 1.0f) * S) + 1;
-    if (ix0 < 0) ix0 = 0;
-    if (iy0 < 0) iy0 = 0;
-    if (ix1 > g_wpx) ix1 = g_wpx;
-    if (iy1 > g_hpx) iy1 = g_hpx;
+    clamp_box(&ix0, &iy0, &ix1, &iy1);
     float cx = x + w * 0.5f, cy = y + h * 0.5f, hx = w * 0.5f - rad, hy = h * 0.5f - rad, inv = 1.0f / (float)S;
     for (int j = iy0; j < iy1; j++) {
         float Y = ((float)j + 0.5f) * inv, py = Y - cy, t = (Y - y) / h;
@@ -152,8 +173,7 @@ static void disc(float cx, float cy, float rad, u32 hi, u32 mid, u32 lo, int a)
     float inv = 1.0f / (float)S;
     int ix0 = (int)((cx - rad - 1) * S), ix1 = (int)((cx + rad + 1) * S) + 1;
     int iy0 = (int)((cy - rad - 1) * S), iy1 = (int)((cy + rad + 1) * S) + 1;
-    if (ix0 < 0) ix0 = 0;
-    if (iy0 < 0) iy0 = 0;
+    clamp_box(&ix0, &iy0, &ix1, &iy1);
     for (int j = iy0; j < iy1; j++)
         for (int i = ix0; i < ix1; i++) {
             float X = ((float)i + 0.5f) * inv - cx, Y = ((float)j + 0.5f) * inv - cy;
@@ -225,6 +245,11 @@ static void text(int f, int lx, int cy2, const char *s, u32 col, int a)
             int j0 = ((bb[1] - 1) * S) / 2 - 1, j1 = ((bb[3] + 1) * S) / 2 + 2;
             if (i0 < 0) i0 = 0;
             if (j0 < 0) j0 = 0;
+            /* the glyph box is relative to (xl, ytop) */
+            if (i0 < g_cx0 - xl) i0 = g_cx0 - xl;
+            if (j0 < g_cy0 - ytop) j0 = g_cy0 - ytop;
+            if (i1 > g_cx1 - xl) i1 = g_cx1 - xl;
+            if (j1 > g_cy1 - ytop) j1 = g_cy1 - ytop;
             for (int y = j0; y < j1; y++) {
                 int sy = ((2 * y + 1) * 256) / S - 128;
                 int yy = sy >> 8, fy = sy & 255;
@@ -295,9 +320,11 @@ static int px_a(const u8 *src, int x, int y, int c)
  * at any ratio. Colours are weighted by alpha so transparent pixels do not leak into the outline. */
 static void shrink(const u8 *src, int sw, int sh, int dx, int dy, int dw, int dh, int am)
 {
-    for (int y = 0; y < dh; y++) {
+    int bx0 = dx, by0 = dy, bx1 = dx + dw, by1 = dy + dh;
+    clamp_box(&bx0, &by0, &bx1, &by1);
+    for (int y = by0 - dy; y < by1 - dy; y++) {
         int y0 = y * sh, y1 = y0 + sh;            /* in units of 1 / dh source pixels */
-        for (int x = 0; x < dw; x++) {
+        for (int x = bx0 - dx; x < bx1 - dx; x++) {
             int x0 = x * sw, x1 = x0 + sw;
             long long sa = 0, sr = 0, sg = 0, sb = 0;
             for (int j = y0 / dh; j * dh < y1; j++) {
@@ -328,8 +355,10 @@ static void draw_icon(int lx, int ly, int sz, int idx)
         shrink(src, ICON_PX, ICON_PX, lx * g_S, ly * g_S, d, d, g_icon_am);
         return;
     }
-    for (int y = 0; y < d; y++) {
-        for (int x = 0; x < d; x++) {
+    int bx0 = lx * g_S, by0 = ly * g_S, bx1 = bx0 + d, by1 = by0 + d;
+    clamp_box(&bx0, &by0, &bx1, &by1);
+    for (int y = by0 - ly * g_S; y < by1 - ly * g_S; y++) {
+        for (int x = bx0 - lx * g_S; x < bx1 - lx * g_S; x++) {
             long long sa = 0, sr = 0, sg = 0, sb = 0, wsum = 0;
             int sx = ((2 * x + 1) * ICON_PX * 128) / d - 128;
             int sy = ((2 * y + 1) * ICON_PX * 128) / d - 128;
@@ -437,11 +466,14 @@ static void tri(float cx, float cy, float w, float h, int dir, float shrink, u32
     for (int i = 0; i < 3; i++) { t[2 * i] = cx + gx + k * (vx[i] - gx); t[2 * i + 1] = cy + k * vy[i]; }
     int S = g_S;
     float inv = 1.0f / (float)S;
-    for (int j = (int)((cy - h * 0.5f - 2) * S); j < (int)((cy + h * 0.5f + 2) * S); j++) {
+    int bx0 = (int)((cx - w * 0.5f - 2) * S), bx1 = (int)((cx + w * 0.5f + 2) * S);
+    int by0 = (int)((cy - h * 0.5f - 2) * S), by1 = (int)((cy + h * 0.5f + 2) * S);
+    clamp_box(&bx0, &by0, &bx1, &by1);
+    for (int j = by0; j < by1; j++) {
         float Y = ((float)j + 0.5f) * inv, tt = (Y - (cy - h * 0.5f)) / h;
         tt = tt < 0 ? 0 : tt > 1 ? 1 : tt;
         int rr_ = lerp8(CR(c0), CR(c1), tt), gg = lerp8(CG(c0), CG(c1), tt), bb = lerp8(CB(c0), CB(c1), tt);
-        for (int i = (int)((cx - w * 0.5f - 2) * S); i < (int)((cx + w * 0.5f + 2) * S); i++) {
+        for (int i = bx0; i < bx1; i++) {
             float X = ((float)i + 0.5f) * inv;
             float sd = sd_tri(X, Y, t) - r + shrink, co = 0.5f - sd * (float)S;
             if (co <= 0) continue;
@@ -537,7 +569,18 @@ static int hint(int x, const char *keys, const char *label)
 
 /* ---- the panel ----------------------------------------------------------- */
 
-static void paint_panel(void)
+/* The item grid shows four rows of twelve, scrolled so the cursor stays in view. */
+static int items_top(void)
+{
+    int top = g_isel / 12 - 1, rows = (ITEM_COUNT + 11) / 12;
+    if (top > rows - 4) top = rows - 4;
+    return top < 0 ? 0 : top;
+}
+
+#define ITEM_X(c) (46 + ((c) * 412 + 5) / 11)
+#define ITEM_Y(r) (104 + (r) * 37)
+
+static void paint_all(void)
 {
     paint_bg();
 
@@ -636,14 +679,12 @@ static void paint_panel(void)
             text_r(0, 492, 530, k < 0 ? "No bottle" : k < BOTTLE_KINDS ? nth(bottle_blob, k) : "Unknown", k < 0 ? DESC : GREEN);
         }
     } else if (g_tab == TAB_ITEMS) {
-        int top = g_isel / 12 - 1, rows = (ITEM_COUNT + 11) / 12;
-        if (top > rows - 4) top = rows - 4;
-        if (top < 0) top = 0;
+        int top = items_top();
         for (int r = 0; r < 4; r++)
             for (int c = 0; c < 12; c++) {
                 int i = (top + r) * 12 + c;
                 if (i >= ITEM_COUNT) break;
-                int x = 46 + (c * 412 + 5) / 11, y = 104 + r * 37, have = g_icount[i] > 0;
+                int x = ITEM_X(c), y = ITEM_Y(r), have = g_icount[i] > 0;
                 float fx = (float)x, fy = (float)y;
                 rr(fx, fy + 1, 36, 36, 3, 0, 0xfff4d6, 0xfff4d6, 150);          /* light edge under the slot */
                 if (i == g_isel) {
@@ -778,4 +819,48 @@ static void paint_panel(void)
         text(0, 150, 392, "A   Accept for this session", 0x96e278, 255);
         text(0, 150, 428, "B   Cancel", 0xd6bea8, 255);
     }
+}
+
+static int g_shown[ITEM_COUNT];   /* the counts the panel was last painted with */
+
+static void paint_panel(void)
+{
+    for (int i = 0; i < ITEM_COUNT; i++) g_shown[i] = g_icount[i];
+    clip_to(0, 0, PW, PH);
+    paint_all();
+}
+
+/* Only counts changed since the last paint: redraw the slots concerned and the status line under
+ * them. Returns 0 if nothing on screen changed, else the logical rows [*y0, *y1) it drew in. With
+ * many slots changed at once the whole panel is cheaper. */
+#define PARTIAL_MAX 6
+static int paint_counts(int *y0, int *y1)
+{
+    if (g_tab != TAB_ITEMS || g_bsub) return 0;
+    int top = items_top(), first = top * 12, n = 0, status = 0;
+    int cell[PARTIAL_MAX];
+    for (int i = first; i < first + 48 && i < ITEM_COUNT; i++) {
+        if (g_icount[i] == g_shown[i]) continue;
+        if (n == PARTIAL_MAX) { paint_panel(); *y0 = 0; *y1 = PH; return 1; }
+        cell[n++] = i;
+        if (i == g_isel) status = 1;
+    }
+    if (!n) return 0;
+    *y0 = PH;
+    *y1 = 0;
+    for (int k = 0; k < n; k++) {
+        int i = cell[k], x = ITEM_X(i % 12) - 3, y = ITEM_Y(i / 12 - top) - 3;
+        g_shown[i] = g_icount[i];
+        clip_to(x, y, 43, 43);   /* the slot with the cursor's ring around it */
+        paint_all();
+        if (y < *y0) *y0 = y;
+        if (y + 43 > *y1) *y1 = y + 43;
+    }
+    if (status) {
+        clip_to(46, 255, 448, 21);
+        paint_all();
+        if (255 < *y0) *y0 = 255;
+        if (276 > *y1) *y1 = 276;
+    }
+    return 1;
 }

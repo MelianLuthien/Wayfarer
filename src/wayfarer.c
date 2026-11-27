@@ -206,6 +206,7 @@ static const char *nth(const char *blob, int i)
 #define row_desc(i) nth(descs_blob, (i))
 
 static volatile int g_gen;       /* bumped whenever what the menu shows changes */
+static volatile int g_cnt_gen;   /* bumped when only item counts changed: a much smaller repaint */
 static volatile int g_open;      /* menu visible */
 static volatile int g_sel;       /* selected row */
 static volatile int g_dlg;       /* warning dialog visible */
@@ -256,8 +257,12 @@ enum { B_A = 0, B_B = 1, B_X = 2, B_Y = 3, B_R3 = 5, B_L = 6, B_R = 7, B_LEFT = 
 static void menu_input_inner(u64 e);
 static void menu_input(u64 e)
 {
+    /* X / Y on an amount changes nothing on screen until the game has the new count (g_cnt_gen), and
+     * repainting the whole panel on every held step cost the frame rate dearly. */
+    int amount = g_open && !g_dlg && g_tab == TAB_ITEMS && !g_bsub && ITEM_HAS_XY(g_isel) &&
+                 !(e & (BIT(B_A) | BIT(B_B) | BIT(B_R3) | BIT(B_L) | BIT(B_R) | BIT(B_LEFT) | BIT(B_UP) | BIT(B_RIGHT) | BIT(B_DOWN)));
     menu_input_inner(e);
-    g_gen++;
+    if (!amount || g_dlg) g_gen++;
 }
 
 /* what: 0..4 flip that cheat; 5 and 61 speed up, 60 slow down; 50 teleport to the selected destination;
@@ -895,11 +900,11 @@ static u8 g_work[SHADOW_BYTES] __attribute__((aligned(64)));
 static u8 g_mirror[SHADOW_BYTES] __attribute__((aligned(64)));
 
 /* Copies what changed in g_work to the pool; returns the number of bytes written. */
-static u64 upload_changes(u64 bytes, int all)
+static u64 upload_changes(u64 from, u64 bytes, int all)
 {
     u64 *pool = (u64 *)(g_cpu + BUF_OFF), *work = (u64 *)g_work, *mirror = (u64 *)g_mirror;
     u64 first = bytes, last = 0, wrote = 0;
-    for (u64 at = 0; at < bytes; at += 64) {
+    for (u64 at = from; at < bytes; at += 64) {
         u64 *w = work + at / 8, *m = mirror + at / 8, differ = (u64)all;
         for (int i = 0; i < 8; i++) differ |= w[i] ^ m[i];
         if (!differ) continue;
@@ -912,10 +917,11 @@ static u64 upload_changes(u64 bytes, int all)
     return wrote;
 }
 
-static void repaint(long stride, int S, int w, int h)
+/* counts_only: nothing but item counts changed since the last repaint. */
+static void repaint(long stride, int S, int w, int h, int counts_only)
 {
     static int mirrored_stride;   /* 0 while the pool holds something g_mirror does not know */
-    static int told;
+    static int told, told_part;
     u64 bytes = ((u64)stride * h + 63) & ~63ull;
     int shadow = bytes <= SHADOW_BYTES;
     u64 start = now_ms();
@@ -924,10 +930,24 @@ static void repaint(long stride, int S, int w, int h)
     g_S = S;
     g_wpx = w;
     g_hpx = h;
+    if (counts_only && mirrored_stride == (int)stride) {
+        int y0, y1;
+        if (!paint_counts(&y0, &y1)) return;
+        if (y1 > PH) y1 = PH;
+        u64 from = (u64)stride * y0 * S, to = ((u64)stride * y1 * S + 63) & ~63ull;
+        u64 painted_at = now_ms();
+        upload_changes(from, to, 0);   /* rows start on a 64-byte boundary: stride is a multiple of 64 */
+        if (told_part < 6) {
+            told_part++;
+            dbgx("count paint ms", painted_at - start);
+            dbgx("count upload ms", now_ms() - painted_at);
+        }
+        return;
+    }
     paint_panel();
     u64 painted_at = now_ms(), wrote = bytes;
     if (shadow) {
-        wrote = upload_changes(bytes, mirrored_stride != (int)stride);
+        wrote = upload_changes(0, bytes, mirrored_stride != (int)stride);
         mirrored_stride = (int)stride;
     } else {
         n_mpFlush(g_pool, BUF_OFF, (u64)stride * h);
@@ -998,10 +1018,14 @@ static void draw_menu(void *queue, void *tex, void *win)
 #endif
     /* 2: paint the panel into the buffer, but only when it changed: the GPU reads
      * this buffer every frame and nothing synchronises with it. */
-    static int painted = -1;
+    static int painted = -1, painted_cnt;
     if (painted != g_gen) {
         painted = g_gen;
-        repaint(stride, S, w, h);
+        painted_cnt = g_cnt_gen;
+        repaint(stride, S, w, h, 0);
+    } else if (painted_cnt != g_cnt_gen) {
+        painted_cnt = g_cnt_gen;
+        repaint(stride, S, w, h, 1);
     }
 
     /* 3: copy it onto the screen. */

@@ -26,6 +26,8 @@ version = re.search(r'#define WF_VERSION "([^"]*)"', src).group(1)
 main = r'''
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <time.h>
 typedef unsigned long long u64;
 typedef unsigned int u32;
 typedef unsigned char u8;
@@ -115,6 +117,39 @@ int main(int argc, char **argv)
     g_bsub = 1; g_bslot = 2; paint_panel(); shot(out, "bottle3");
     g_bsub = 0; g_isel = 12;
     g_dlg = 1; paint_panel(); shot(out, "dialog");
+    g_dlg = 0;
+
+    /* Repainting only the changed slots must give exactly the picture a full repaint gives. */
+    {
+        size_t n = (size_t)g_pitch * g_hpx;
+        u8 *part = malloc(n), *work = g_px;
+        static const int at[] = {0, 11, 18, 33, 47, 60, 84};
+        double full_s = 0, part_s = 0;
+        int bad = 0, runs = 0;
+        for (unsigned k = 0; k < sizeof at / sizeof at[0]; k++)
+            for (int step = 0; step < 4; step++) {
+                static const int value[4] = {0, 7, 999, 1};
+                int y0, y1;
+                g_isel = at[k];
+                g_icount[g_isel] = 50;
+                paint_panel();
+                g_icount[g_isel] = value[step];
+                if (step == 1 && g_isel > 0) g_icount[g_isel - 1] += 1;   /* a neighbour changes too */
+                clock_t t0 = clock();
+                if (!paint_counts(&y0, &y1)) bad++;
+                clock_t t1 = clock();
+                memcpy(part, work, n);
+                paint_panel();
+                clock_t t2 = clock();
+                part_s += (double)(t1 - t0);
+                full_s += (double)(t2 - t1);
+                runs++;
+                if (memcmp(part, work, n)) { bad++; fprintf(stderr, "partial repaint differs: item %%d value %%d\n", g_isel, value[step]); }
+            }
+        printf("count repaint: %%d cases, %%d wrong, %%.1f ms against %%.1f ms for the whole panel\n", runs, bad,
+               part_s * 1000.0 / CLOCKS_PER_SEC / runs, full_s * 1000.0 / CLOCKS_PER_SEC / runs);
+        if (bad) return 1;
+    }
     return 0;
 }
 ''' % {"version": version, "state": state}

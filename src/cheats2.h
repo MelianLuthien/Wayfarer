@@ -175,7 +175,7 @@ static void refresh_counts(void)
     if (!game_ready()) return;
     for (int i = 0; i < ITEM_COUNT; i++) {
         int c = item_count_of(i);
-        if (c != g_icount[i]) { g_icount[i] = c; g_gen++; }
+        if (c != g_icount[i]) { g_icount[i] = c; g_cnt_gen++; }
     }
     for (int i = 0; i < BOTTLES; i++) {
         int k = bottle_read(i);
