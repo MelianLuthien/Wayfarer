@@ -761,7 +761,7 @@ static void paint_panel(void)
         int pick = g_tab == TAB_ITEMS ? g_bsub : 0;
         x = hint(x, "A", g_tab == TAB_TELEPORT ? (g_tsub ? "Go" : "Choose spot") : pick == 1 ? "Contents" :
                  pick == 2 ? "Fill" : g_tab == TAB_ITEMS ? (g_isel == ITEM_BOTTLE ? "How many" : "Toggle") : "Select");
-        if (pick == 1) x = hint(x, "X", "Remove");
+        if (pick == 1 && g_bottle[g_bslot] > 0) x = hint(x, "X", "Remove");   /* only with something in it */
         if (g_tab == TAB_ITEMS && !pick && ITEM_HAS_XY(g_isel)) { x = hint(x, "X", "Increase"); x = hint(x, "Y", "Decrease"); }
         if (g_tab == TAB_ITEMS && !pick && g_isel == ITEM_BOTTLE) x = hint(x, "Y", "Contents");
         if (g_tab == TAB_TELEPORT && !g_tsub) { x = hint(x, "X", "Favorite"); x = hint(x, "Y", "Sort"); }

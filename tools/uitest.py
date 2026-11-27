@@ -112,6 +112,7 @@ int main(int argc, char **argv)
     g_isel = ITEM_BOTTLE; g_icount[ITEM_BOTTLE] = 4; paint_panel(); shot(out, "bottle0");
     g_bottle[0] = 1; g_bottle[1] = 10; g_bottle[2] = 0; g_bottle[3] = 6; g_bsub = 1; g_bslot = 1; paint_panel(); shot(out, "bottle1");
     g_bsub = 2; g_bsel = 12; paint_panel(); shot(out, "bottle2");
+    g_bsub = 1; g_bslot = 2; paint_panel(); shot(out, "bottle3");
     g_bsub = 0; g_isel = 12;
     g_dlg = 1; paint_panel(); shot(out, "dialog");
     return 0;
@@ -127,7 +128,7 @@ subprocess.run([os.environ.get("ZIG", "zig"), "cc", "-O1", "-Wall", "-Wno-unused
                 "-o", exe, os.path.join(work, "uitest_main.c")], check=True)
 subprocess.run([exe, art, OUT, str(SCALE)], check=True)
 w, h = 540 * SCALE, 340 * SCALE
-for n in ("tab0", "tab0b", "tab1", "tab1b", "tab2", "tab2b", "tab3", "spots", "spots2", "fall", "moves", "freeze", "bottle0", "bottle1", "bottle2", "dialog"):
+for n in ("tab0", "tab0b", "tab1", "tab1b", "tab2", "tab2b", "tab3", "spots", "spots2", "fall", "moves", "freeze", "bottle0", "bottle1", "bottle2", "bottle3", "dialog"):
     d = open(os.path.join(OUT, n + ".rgba"), "rb").read()
     Image.frombytes("RGBA", (w, h), d).convert("RGB").save(os.path.join(OUT, n + ".png"))
     os.remove(os.path.join(OUT, n + ".rgba"))

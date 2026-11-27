@@ -66,7 +66,7 @@ The refills only top you up to what you already have: 30 bombs in a 30-bomb bag,
 
 Every item in the game, as an icon grid: swords, shields, tunics, boots, bows and bags, the three Gifts (**Improved Spin**, **Doubled Magic**, **Halved Damage**), spiritual stones, medallions, all twelve songs, the **Echo Gem**, the **Gerudo Pass** and Gold Skulltula Tokens. Press **A** to give or take an item, and **X** / **Y** to raise or lower the amount of anything that has a quantity (hold for a second to keep going).
 
-**Bottles:** the Empty Bottle slot stands for all five. Its number is how many you own; **A** cycles it through 1 to 5 and back to none. Press **Y** on it to pick a bottle and choose what is inside: nothing, the three potions, Blue Fire, a fish, Ruto's Letter, a Big Poe, a Poe, bugs, a fairy, milk or half milk. In the list of bottles, **X** takes one away, and filling a missing one gives it to you.
+**Bottles:** the Empty Bottle slot stands for all five. Its number is how many you own; **A** cycles it through 1 to 5 and back to none. Press **Y** on it to pick a bottle and choose what is inside: nothing, the three potions, Blue Fire, a fish, Ruto's Letter, a Big Poe, a Poe, bugs, a fairy, milk or half milk. In the list of bottles, **X** empties a bottle that has something in it, and filling a missing one gives it to you.
 
 ### World
 

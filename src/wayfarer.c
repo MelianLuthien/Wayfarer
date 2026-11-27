@@ -440,7 +440,7 @@ static void bottle_input(u64 e)
         if (e & (BIT(B_B) | BIT(B_LEFT))) g_bsub = 0;
         if (e & BIT(B_UP)) g_bslot = (g_bslot + BOTTLES - 1) % BOTTLES;
         if (e & BIT(B_DOWN)) g_bslot = (g_bslot + 1) % BOTTLES;
-        if (e & BIT(B_X)) request(1000 + (BOTTLE_ITEM + g_bslot) * 256 + BOTTLE_KINDS);   /* take it away */
+        if ((e & BIT(B_X)) && g_bottle[g_bslot] > 0) request(1000 + (BOTTLE_ITEM + g_bslot) * 256);   /* pour it out */
         else if (e & (BIT(B_A) | BIT(B_RIGHT))) {
             int k = g_bottle[g_bslot];
             g_bsel = k >= 0 && k < BOTTLE_KINDS ? k : 0;
