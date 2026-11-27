@@ -20,7 +20,12 @@ SKIP = {"GerudoValley_FromLakeHylia", "GerudoFortress_FromGerudoTrainingGround"}
 # Left out: where a minigame puts Link back when it restarts. Arriving from elsewhere leaves a black
 # screen and the arrival event never ends (seen with the bowling alley), so only a restart helps.
 SKIP |= {"BombchuBowlingStartPos", "HitTargetStartPos", "MiniGameChoiceTreasureRestartPos",
-         "MiniGame_Fishing_PlayerStart", "MiniGame_Diving_PlayerStart", "FindCuccoStartPos"}
+         "MiniGame_Fishing_PlayerStart", "MiniGame_Diving_PlayerStart"}
+# Lon Lon Ranch is part of the Hyrule Field map but gets its own place; these are its spots and our names
+# for them. The cucco game's start position is a minigame restart too, so it is reached by coordinates.
+RANCH = {"FindCuccoStartPos": "Cucco yard", "StartPos_Get_Epona_Race": "Epona race start",
+         "Lon Lon Ranch: house": "House"}
+BY_POSITION = {"FindCuccoStartPos"}
 # Boot event for a start position we had none for before.
 DEFAULT_BOOT = "Dm_SY_BancChangeArrive"
 
@@ -35,6 +40,7 @@ places = re.findall(literal, names_part, re.M)
 v = re.findall(literal, dest_part, re.M)
 assert len(v) == len(places) * 6, (len(v), len(places))
 lake, field = places.index("Lake Hylia"), places.index("Hyrule Field")
+ranch = places.index("Lon Lon Ranch")
 known_boot = {(v[i], v[i + 1]): v[i + 2] for i in range(0, len(v), 3) if v[i]}
 
 spots = []   # (place, age bit, scene, spawn, boot, label, position or None)
@@ -42,6 +48,9 @@ for area, label, spawn, xyz in entries:
     scene, _, age = areas[int(area)]
     if spawn in SKIP:
         continue
+    ranch_name = RANCH.get(spawn) or RANCH.get(label)
+    if spawn in BY_POSITION:
+        spawn = ""
     position = None if spawn else tuple(float(v.strip().rstrip("f")) for v in xyz.split(","))
     age = int(age)
     owners = [p for p in range(len(places)) if v[p * 6 + 3 * age] == scene]
@@ -51,6 +60,8 @@ for area, label, spawn, xyz in entries:
         owners = [lake if spawn in LAKE or label.startswith("Lake Hylia") else field]
         label = label.replace("Lake Hylia: ", "").replace("Field: ", "")
         label = label[:1].upper() + label[1:]
+    if ranch_name:
+        owners, label = [ranch], ranch_name
     assert len(owners) == 1, (scene, spawn, owners)
     boot = known_boot.get((scene, spawn), DEFAULT_BOOT) if spawn else ""
     spots.append((owners[0], age, scene, spawn, boot, label, position))

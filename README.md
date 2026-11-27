@@ -81,7 +81,7 @@ Every item in the game, as an icon grid: swords, shields, tunics, boots, bows an
 
 ### Teleport
 
-Thirty-one places, from Kokiri Forest to Ganon's Castle, sorted either **alphabetically** or in the **order you would discover them** on a first playthrough. Press **Y** to switch the sort and **X** to star your favorites; favorites always float to the top.
+Thirty-two places, from Kokiri Forest to Ganon's Castle, sorted either **alphabetically** or in the **order you would discover them** on a first playthrough. Press **Y** to switch the sort and **X** to star your favorites; favorites always float to the top.
 
 Press **A** or **Right** on a place to move into its list of arrival spots (an entrance, a warp pad, a boss room), then **A** to go. The cursor starts on the place's usual arrival point, so **A** twice takes you there. The list shows the spots for your current age. Story spots and boss rooms may start a scene when you arrive. Some spots are plain positions rather than entrances; a few of them sit right at a doorway, so Link may walk straight into the next area, and a story or boss spot may leave a black screen that only restarting the game clears.
 

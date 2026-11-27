@@ -19,6 +19,10 @@ for body, name in entries:
     names.append(name)
     strs += ["" if p == "NULL" else p.strip('"') for p in parts]
 assert len(names) == 31, len(names)
+# Our own: Lon Lon Ranch shares the Hyrule Field map, so it has no usual entrance of its own and is
+# reached through its arrival spots (see genspots.py). Added last so saved favorites keep their places.
+names.append("Lon Lon Ranch")
+strs += [""] * 6
 
 def blob(items, indent="    "):
     return "\n".join('%s"%s%s"' % (indent, s, chr(92) + "0") for s in items)

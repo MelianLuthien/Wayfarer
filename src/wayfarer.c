@@ -269,7 +269,7 @@ static void menu_input(u64 e)
  * 100 + n a World action (n: 0 time, 1 mark, 2 return, 3 age, 4 free camera);
  * 1000 + item * 256 + op an inventory edit. */
 /* The order a first playthrough reaches the places (child dungeons, then the temples), after the usual walkthroughs. */
-static const u8 tp_discovery[TP_COUNT] = {0, 19, 1, 3, 4, 2, 9, 20, 11, 12, 13, 7, 14, 21, 5, 6, 8, 22, 10, 23, 28, 24, 15, 16, 17, 18, 25, 27, 26, 29, 30};
+static const u8 tp_discovery[TP_COUNT] = {0, 19, 1, 3, 4, 31, 2, 9, 20, 11, 12, 13, 7, 14, 21, 5, 6, 8, 22, 10, 23, 28, 24, 15, 16, 17, 18, 25, 27, 26, 29, 30};
 
 static int tp_before(const char *a, const char *b)
 {
@@ -288,7 +288,7 @@ static void fav_load(void)
     u32 d[4];
     g_fav_loaded = 1;
     if (!sd_load(d) || d[0] != FAV_MAGIC || (d[1] ^ d[2] ^ FAV_MAGIC) != d[3]) return;
-    g_tfav = d[1] & ((1u << TP_COUNT) - 1);
+    g_tfav = d[1] & (u32)((1ull << TP_COUNT) - 1);
     g_tsort = d[2] ? 1 : 0;
     g_tl_ok = 0;
 }
