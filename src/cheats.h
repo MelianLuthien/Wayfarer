@@ -393,11 +393,63 @@ void wf_fall(u64 state, u64 definition, void *request)
     ((void (*)(u64, u64, void *))(g_base + FN_FALL_DAMAGE))(state, definition, request);
 }
 
-/* Called from the player actor's update (owner = its owner object). */
+/* Freeze Enemies uses the game's own per-actor pause, on one of its six "reason" slots that no call we
+ * looked at uses, so nothing else is likely to lift or be lifted by ours. */
+#define FN_ACTOR_PAUSE   0xa6740ull    /* (actor, reason 0..5) */
+#define FN_ACTOR_RESUME  0x3f2e10ull   /* (actor, 1 << reason) */
+#define ACTOR_VT         0x4b25e18ull
+#define FREEZE_REASON    4
+#define FREEZE_BIT       (1u << (10 + FREEZE_REASON))   /* in the actor's flags at +0x30 */
+#define FREEZE_MAX       96
+static u64 g_ice[FREEZE_MAX];          /* the actors we paused */
+static volatile int g_ice_n;           /* how many of those slots are in use */
+static const char *volatile g_ice_name;   /* the last one, for the log */
+
+static int ice_still(u64 b, u64 a) { return *(const u64 *)a == b + ACTOR_VT && (*(const u32 *)(a + 0x30) & FREEZE_BIT); }
+
+/* Called with the owner of every actor's health update: pause it if it is an ordinary enemy. */
+static void enemy_hold(u64 b, u64 h)
+{
+    u64 a = *(u64 *)(h + 0x18);
+    if (!a || *(u64 *)a != b + ACTOR_VT || (*(u32 *)(a + 0x30) & FREEZE_BIT)) return;
+    const char *name = (const char *)*(u64 *)(a + 0x20);
+    if (!name || name[0] != 'E' || name[1] != 'n' || name[2] != 'e' || name[3] != 'm' || name[4] != 'y' || name[5] != '_') return;
+    u64 comps = *(u64 *)(a + 0x270);
+    if (!comps || *(u64 *)(comps + 0x2b8) != h) return;
+    ((void (*)(u64, u64))(b + FN_ACTOR_PAUSE))(a, FREEZE_REASON);
+    if (!(*(u32 *)(a + 0x30) & FREEZE_BIT)) return;   /* the game refused */
+    for (int i = 0; i < FREEZE_MAX; i++) {
+        u64 none = 0;
+        if (__atomic_compare_exchange_n(&g_ice[i], &none, a, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST)) {
+            __atomic_add_fetch(&g_ice_n, 1, __ATOMIC_SEQ_CST);
+            g_ice_name = name;
+            return;
+        }
+    }
+    ((void (*)(u64, u64))(b + FN_ACTOR_RESUME))(a, 1u << FREEZE_REASON);   /* no room to remember it */
+}
+
+/* From Link's update: let them go when the toggle is off; while it is on, forget the ones that are gone. */
+static void enemy_release(u64 b)
+{
+    for (int i = 0; i < FREEZE_MAX; i++) {
+        u64 a = g_ice[i];
+        if (!a) continue;
+        if (ice_still(b, a)) {
+            if (g_frozen) continue;
+            ((void (*)(u64, u64))(b + FN_ACTOR_RESUME))(a, 1u << FREEZE_REASON);
+        }
+        g_ice[i] = 0;
+        __atomic_add_fetch(&g_ice_n, -1, __ATOMIC_SEQ_CST);
+    }
+}
+
+/* Called from an actor's health update (owner = its health component). */
 void wf_actor_pre(void *owner)
 {
     u64 b = g_base, h = (u64)owner;
     u64 a = *(u64 *)(h + 0x18);
+    if (g_frozen) enemy_hold(b, h);
     if (!a || *(u64 *)a != b + 0x4b25e18) return;
     u64 c = *(u64 *)(a + 0x270);
     if (!c) return;
@@ -453,6 +505,14 @@ void wf_actor_pre(void *owner)
         const char *n = g_hit_name;
         g_hit_name = 0;
         dbg("[wayfarer] hit changed on:\n");
+        dbg(n);
+    }
+    static u32 ice_tick;
+    if (g_ice_n && (!g_frozen || ++ice_tick % 30 == 0)) enemy_release(b);
+    if (g_ice_name) {
+        const char *n = g_ice_name;
+        g_ice_name = 0;
+        dbg("[wayfarer] froze:\n");
         dbg(n);
     }
     fly_guard_step(a);

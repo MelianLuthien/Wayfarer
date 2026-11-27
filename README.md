@@ -77,7 +77,7 @@ Every item in the game, as an icon grid: swords, shields, tunics, boots, bows an
 | **Return to Last Location** | Go back to where you were before your last teleport; use it again to swap back. Works only while you are the same age, and is forgotten when you close the game. |
 | **Time of Day** | Pick an hour with Left / Right and apply it with **A**. |
 | **Free Camera** | Fly the camera around while Link stands still. Sticks move and look, **ZR** / **ZL** rise and descend, **A** speeds up. |
-| **Freeze World** | Keeps the game paused after you close the menu: actors, physics and timers stop, Link included; the music plays on. Travelling, switching age or changing the time switches it off. |
+| **Freeze Enemies** | Ordinary enemies stop where they are until you switch it off; Link and the rest of the world carry on. Bosses are not affected. |
 
 ### Teleport
 

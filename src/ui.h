@@ -730,7 +730,7 @@ static void paint_panel(void)
     } else if (g_tab == TAB_WORLD) {
         static const u8 wicon[WORLD_ROWS] = {ICON_ROW_MARK, ICON_ROW_RETURN, ICON_ROW_RETURN, ICON_ROW_TIME, ICON_ROW_CAMERA, ICON_ROW_FREEZE};
         heading(46, 220, "Position");
-        heading(274, 220, "Sky and camera");
+        heading(274, 220, "Time and camera");
         for (int i = 0; i < WORLD_ROWS; i++) {
             int x = i < 3 ? 46 : 274, y = 123 + (i < 3 ? i : i - 3) * 43;
             int dim = (i == 1 && !g_marked) || (i == 2 && !g_has_back);
