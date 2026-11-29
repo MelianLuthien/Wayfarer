@@ -24,3 +24,6 @@ src/font.h
 rc1/
 wayfarer-art/sheet*
 wayfarer-art/songs_screenshot.webp
+
+# git worktrees live inside the project
+worktrees/
