@@ -107,7 +107,6 @@ int main(int argc, char **argv)
     g_tsel = 2;
     g_tsub = 0; g_tab = TAB_WORLD; g_wsel = 2; g_marked = 1; g_has_back = 1; g_back_place = 4; paint_panel(); shot(out, "tab2");
     g_tab = TAB_MOVES; g_msel = 4; g_speed = 1; g_fspeed = 2; g_cheat[9] = 1; paint_panel(); shot(out, "moves");
-    g_tab = TAB_WORLD; g_wsel = 5; g_frozen = 1; paint_panel(); shot(out, "freeze");
     g_tab = TAB_PLAYER; g_sel = 5; g_dmg = 2; g_cheat[8] = 1; paint_panel(); shot(out, "tab0b");
     g_sel = 0; paint_panel(); shot(out, "tab0");
     g_tab = TAB_ITEMS; g_isel = 12; paint_panel(); shot(out, "tab1");
@@ -163,7 +162,7 @@ subprocess.run([os.environ.get("ZIG", "zig"), "cc", "-O1", "-Wall", "-Wno-unused
                 "-o", exe, os.path.join(work, "uitest_main.c")], check=True)
 subprocess.run([exe, art, OUT, str(SCALE)], check=True)
 w, h = 540 * SCALE, 340 * SCALE
-for n in ("tab0", "tab0b", "tab1", "tab1b", "tab2", "tab2b", "tab3", "spots", "spots2", "fall", "moves", "freeze", "bottle0", "bottle1", "bottle2", "bottle3", "dialog"):
+for n in ("tab0", "tab0b", "tab1", "tab1b", "tab2", "tab2b", "tab3", "spots", "spots2", "fall", "moves", "bottle0", "bottle1", "bottle2", "bottle3", "dialog"):
     d = open(os.path.join(OUT, n + ".rgba"), "rb").read()
     Image.frombytes("RGBA", (w, h), d).convert("RGB").save(os.path.join(OUT, n + ".png"))
     os.remove(os.path.join(OUT, n + ".rgba"))

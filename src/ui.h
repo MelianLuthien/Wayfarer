@@ -293,7 +293,6 @@ static void text_r(int f, int rx, int cy2, const char *s, u32 col)
 #define ICON_ROW_JUMP 0
 #define ICON_ROW_CHICKEN 0
 #define ICON_ROW_STAR 0
-#define ICON_ROW_FREEZE 0
 #define ICON_BOTTLE_EMPTY 0
 #define ICON_SWORD_KOKIRI 0
 #define ICON_TAG_CHILD 0
@@ -763,7 +762,7 @@ static void paint_all(void)
         text(1, 48, 530, g_tsort ? "Sorted by order of discovery" : "Sorted alphabetically", DESC, 255);
         text_r(1, 492, 530, "Arrival spots", DESC);
     } else if (g_tab == TAB_WORLD) {
-        static const u8 wicon[WORLD_ROWS] = {ICON_ROW_MARK, ICON_ROW_RETURN, ICON_ROW_RETURN, ICON_ROW_TIME, ICON_ROW_CAMERA, ICON_ROW_FREEZE};
+        static const u8 wicon[WORLD_ROWS] = {ICON_ROW_MARK, ICON_ROW_RETURN, ICON_ROW_RETURN, ICON_ROW_TIME, ICON_ROW_CAMERA};
         heading(46, 220, "Position");
         heading(274, 220, "Time and camera");
         for (int i = 0; i < WORLD_ROWS; i++) {
@@ -789,7 +788,7 @@ static void paint_all(void)
                     t[2] = ':'; t[3] = '0'; t[4] = '0'; t[5] = 0;
                     selector(x + 184, 2 * y + 41, t);
                 } else {
-                    slider(x + 170, (float)y + 12.5f, (i == 4 ? g_cheat[5] : g_frozen) ? 1 : 0);
+                    slider(x + 170, (float)y + 12.5f, g_cheat[5] ? 1 : 0);
                 }
             }
         }

@@ -393,82 +393,11 @@ void wf_fall(u64 state, u64 definition, void *request)
     ((void (*)(u64, u64, void *))(g_base + FN_FALL_DAMAGE))(state, definition, request);
 }
 
-/* Freeze Enemies sets the flag the game's own code reads to hold an actor still: its AI, animation and
- * health work skip while byte +0x48 of component +0x2b0 is 1, and it stays on screen. (The game's per-actor
- * "pause" call, used before, is really a sleep: it takes the actor out of the world.) Experimental, so the
- * log says whether the game keeps overwriting the flag. */
-#define ACTOR_VT         0x4b25e18ull
-#define COMP_STOP        0x2b0           /* in the actor's component table */
-#define STOP_FLAG        0x48            /* byte in that component */
-#define FREEZE_MAX       96
-static u64 g_ice[FREEZE_MAX];          /* the actors we are holding */
-static volatile int g_ice_n;           /* how many of those slots are in use */
-static const char *volatile g_ice_name;   /* the last new one, for the log */
-static volatile u64 g_ice_vt;             /* its component's class, for the log */
-static volatile u32 g_ice_lost;           /* times the game had cleared the flag before our next update */
-
-static int is_enemy(u64 b, u64 a)
-{
-    if (*(const u64 *)a != b + ACTOR_VT) return 0;
-    const char *n = (const char *)*(const u64 *)(a + 0x20);
-    return n && n[0] == 'E' && n[1] == 'n' && n[2] == 'e' && n[3] == 'm' && n[4] == 'y' && n[5] == '_';
-}
-
-/* The actor's stop component, or 0. */
-static u64 stop_comp(u64 a)
-{
-    u64 comps = *(const u64 *)(a + 0x270);
-    return comps ? *(const u64 *)(comps + COMP_STOP) : 0;
-}
-
-/* Called with the owner of every actor's health update, before it runs: hold it if it is an enemy. */
-static void enemy_hold(u64 b, u64 h)
-{
-    u64 a = *(u64 *)(h + 0x18);
-    if (!a || !is_enemy(b, a)) return;
-    u64 comps = *(u64 *)(a + 0x270);
-    if (!comps || *(u64 *)(comps + 0x2b8) != h) return;
-    u64 sc = stop_comp(a);
-    if (!sc) return;
-    volatile u8 *flag = (volatile u8 *)(sc + STOP_FLAG);
-    for (int i = 0; i < FREEZE_MAX; i++)
-        if (g_ice[i] == a) {
-            if (*flag != 1) { g_ice_lost++; *flag = 1; }
-            return;
-        }
-    for (int i = 0; i < FREEZE_MAX; i++) {
-        u64 none = 0;
-        if (__atomic_compare_exchange_n(&g_ice[i], &none, a, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST)) {
-            __atomic_add_fetch(&g_ice_n, 1, __ATOMIC_SEQ_CST);
-            *flag = 1;
-            g_ice_vt = *(const u64 *)sc - b;
-            g_ice_name = (const char *)*(u64 *)(a + 0x20);
-            return;
-        }
-    }
-}
-
-/* From Link's update: let them go when the toggle is off; while it is on, forget the ones that are gone. */
-static void enemy_release(u64 b)
-{
-    for (int i = 0; i < FREEZE_MAX; i++) {
-        u64 a = g_ice[i];
-        if (!a) continue;
-        if (is_enemy(b, a) && stop_comp(a)) {
-            if (g_frozen) continue;
-            *(volatile u8 *)(stop_comp(a) + STOP_FLAG) = 0;
-        }
-        g_ice[i] = 0;
-        __atomic_add_fetch(&g_ice_n, -1, __ATOMIC_SEQ_CST);
-    }
-}
-
 /* Called from an actor's health update (owner = its health component). */
 void wf_actor_pre(void *owner)
 {
     u64 b = g_base, h = (u64)owner;
     u64 a = *(u64 *)(h + 0x18);
-    if (g_frozen) enemy_hold(b, h);
     if (!a || *(u64 *)a != b + 0x4b25e18) return;
     u64 c = *(u64 *)(a + 0x270);
     if (!c) return;
@@ -526,16 +455,6 @@ void wf_actor_pre(void *owner)
         dbg("[wayfarer] hit changed on:\n");
         dbg(n);
     }
-    static u32 ice_tick;
-    if (g_ice_n && (!g_frozen || ++ice_tick % 30 == 0)) enemy_release(b);
-    if (g_ice_name) {
-        const char *n = g_ice_name;
-        g_ice_name = 0;
-        dbg("[wayfarer] froze:\n");
-        dbg(n);
-        dbgx("  stop component class", g_ice_vt);
-    }
-    if (g_frozen && g_ice_n && ice_tick % 120 == 0) dbgx("freeze: flag was cleared by the game, times", g_ice_lost);
     fly_guard_step(a);
     if (g_cheat[4]) { flight_step(a); g_sp_actor = 0; }
     else if (g_speed || g_jump || g_cheat[6] || g_cheat[9]) { speed_step(a); g_fl_actor = 0; }
