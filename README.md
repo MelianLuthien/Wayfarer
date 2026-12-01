@@ -74,13 +74,14 @@ Every item in the game, as an icon grid: swords, shields, tunics, boots, bows an
 | --- | --- |
 | **Save Position** | Remember where you are standing. A gem on the row turns green once a spot is saved (red when none). |
 | **Return to Position** | Go back to your saved spot. |
-| **Return to Last Location** | Go back to where you were before your last teleport; use it again to swap back. Works only while you are the same age, and is forgotten when you close the game. |
 | **Time of Day** | Pick an hour with Left / Right and apply it with **A**. |
 | **Free Camera** | Fly the camera around while Link stands still. Sticks move and look, **ZR** / **ZL** rise and descend, **A** speeds up. |
 
 ### Teleport
 
 Thirty-two places, from Kokiri Forest to Ganon's Castle, sorted either **alphabetically** or in the **order you would discover them** on a first playthrough. Press **Y** to switch the sort and **X** to star your favorites; favorites always float to the top.
+
+The first row, **Last Location**, takes you back to where you were before your last teleport; use it again to swap back. It works only while you are the same age, and is forgotten when you close the game.
 
 Press **A** or **Right** on a place to move into its list of arrival spots (an entrance, a warp pad, a boss room), then **A** to go. The cursor starts on the place's usual arrival point, so **A** twice takes you there. The list shows the spots for your current age. Story spots and boss rooms may start a scene when you arrive. Some spots are plain positions rather than entrances; a few of them sit right at a doorway, so Link may walk straight into the next area, and a story or boss spot may leave a black screen that only restarting the game clears.
 
@@ -113,7 +114,7 @@ You need the game (title ID `0400486024DEC000`, version **1.1.1**, build ID `E0F
 
 The first time you switch a cheat on in a session, Wayfarer warns that cheats are experimental. Press **A** to accept.
 
-While the menu is open the game is paused and doesn't see your inputs (the music keeps playing). **Free Camera**, **Return to Position**, **Return to Last Location**, **Time of Day**, **Switch Age** and teleporting close the menu; press **R3** to bring it back. R3 does nothing during scripted scenes and some minigames.
+While the menu is open the game is paused and doesn't see your inputs (the music keeps playing). **Free Camera**, **Return to Position**, **Time of Day**, **Switch Age** and teleporting close the menu; press **R3** to bring it back. R3 does nothing during scripted scenes and some minigames.
 
 > [!TIP]
 > Cheats can crash the game or damage a save. Play with a **copy of your save**. To back one up, close the game, open its save data location from Lichii and copy that folder.

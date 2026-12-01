@@ -739,49 +739,61 @@ static void paint_all(void)
         }
     } else if (g_tab == TAB_TELEPORT) {
         if (!g_tl_ok) tp_rebuild();
-        int place = g_tlist[g_tsel], n = tp_items(place);
+        int place = g_tlist[g_tsel], n = tp_items(place), last = place == TP_LAST;
         int top = g_tsel - 3;
-        if (top > TP_COUNT - 7) top = TP_COUNT - 7;
+        if (top > TP_ROWS - 7) top = TP_ROWS - 7;
         if (top < 0) top = 0;
         for (int k = 0; k < 7; k++) {
             int i = top + k, y = 104 + k * 21;
-            list_row(46, y, 204, i == g_tsel ? (g_tsub ? 1 : 2) : 0, nth(tp_names, g_tlist[i]), INK);
-            if ((g_tfav >> g_tlist[i]) & 1) draw_icon(230, y + 2, 17, ICON_ROW_STAR);
+            int row = g_tlist[i], back = row == TP_LAST;
+            list_row(46, y, 204, i == g_tsel ? (g_tsub ? 1 : 2) : 0, back ? "Last Location" : nth(tp_names, row),
+                     back && !g_has_back ? DESC : INK);
+            if (back) {
+                g_icon_am = g_has_back ? 255 : 110;
+                draw_icon(230, y + 2, 17, ICON_ROW_RETURN);
+                g_icon_am = 255;
+            } else if ((g_tfav >> row) & 1) {
+                draw_icon(230, y + 2, 17, ICON_ROW_STAR);
+            }
         }
-        scrollbar(254, 104, 147, g_tsel, TP_COUNT);
+        scrollbar(254, 104, 147, g_tsel, TP_ROWS);
         fill(265, 104, 1, 147, BRASS, 150);
         int stop = g_tsub ? g_ssel - 3 : 0;
         if (stop > n - 7) stop = n - 7;
         if (stop < 0) stop = 0;
         for (int k = 0; k < 7 && stop + k < n; k++) {
-            int i = stop + k, y = 104 + k * 21, s = tp_item(place, i);
-            list_row(272, y, 214, g_tsub && i == g_ssel ? 2 : 0, s == TP_BASE ? "Entrance" : nth(spot_names, s), g_tsub ? INK : DESC);
+            int i = stop + k, y = 104 + k * 21, s = last ? 0 : tp_item(place, i);
+            const char *name = last ? (g_back_place >= 0 ? nth(tp_names, g_back_place) : "Where you left from")
+                             : s == TP_BASE ? "Entrance" : nth(spot_names, s);
+            list_row(272, y, 214, g_tsub && i == g_ssel ? 2 : 0, name, g_tsub ? INK : DESC);
         }
-        if (!n) text(1, 284, 2 * 104 + 21, "Not available at this age.", DESC, 255);
+        if (!n) text(1, 284, 2 * 104 + 21, last ? "No teleport yet." : "Not available at this age.", DESC, 255);
         if (n > 7) scrollbar(490, 104, 147, g_tsub ? g_ssel : 0, n);
-        text(1, 48, 530, g_tsort ? "Sorted by order of discovery" : "Sorted alphabetically", DESC, 255);
-        text_r(1, 492, 530, "Arrival spots", DESC);
+        if (last) {
+            text(1, 48, 530, "Go back to where you were before the last teleport.", DESC, 255);
+        } else {
+            text(1, 48, 530, g_tsort ? "Sorted by order of discovery" : "Sorted alphabetically", DESC, 255);
+            text_r(1, 492, 530, "Arrival spots", DESC);
+        }
     } else if (g_tab == TAB_WORLD) {
-        static const u8 wicon[WORLD_ROWS] = {ICON_ROW_MARK, ICON_ROW_RETURN, ICON_ROW_RETURN, ICON_ROW_TIME, ICON_ROW_CAMERA};
+        static const u8 wicon[WORLD_ROWS] = {ICON_ROW_MARK, ICON_ROW_RETURN, ICON_ROW_TIME, ICON_ROW_CAMERA};
         heading(46, 220, "Position");
         heading(274, 220, "Time and camera");
         for (int i = 0; i < WORLD_ROWS; i++) {
-            int x = i < 3 ? 46 : 274, y = 123 + (i < 3 ? i : i - 3) * 43;
-            int dim = (i == 1 && !g_marked) || (i == 2 && !g_has_back);
+            int left = i < WORLD_LEFT, x = left ? 46 : 274, y = 123 + (left ? i : i - WORLD_LEFT) * 43;
+            int dim = i == 1 && !g_marked;
             if (i == g_wsel) sel_box((float)x, (float)y, 220, 41);
             g_icon_am = dim ? 110 : 255;
             draw_icon(x + 8, y + 6, 29, wicon[i]);
             g_icon_am = 255;
-            if (i < 3) {
+            if (left) {
                 const char *state = i == 0 ? (g_marked ? "Position saved" : "Nothing saved yet")
-                                  : i == 1 ? (g_marked ? "To your saved spot" : "Save a position first")
-                                  : !g_has_back ? "No teleport yet"
-                                  : g_back_place >= 0 ? nth(tp_names, g_back_place) : "Before your last teleport";
+                                  : g_marked ? "To your saved spot" : "Save a position first";
                 text_fit(x + 44, 2 * y + 28, 172, nth(wlabels_blob, i), dim ? DESC : INK);
                 text(1, x + 44, 2 * y + 62, state, i == 0 && g_marked ? GREEN : DESC, 255);
             } else {
                 text(0, x + 44, 2 * y + 41, nth(wlabels_blob, i), INK, 255);
-                if (i == 3) {
+                if (i == WORLD_LEFT) {
                     char t[8];
                     t[0] = (char)('0' + g_hour / 10);
                     t[1] = (char)('0' + g_hour % 10);
@@ -804,7 +816,10 @@ static void paint_all(void)
         if (pick == 1 && g_bottle[g_bslot] > 0) x = hint(x, "X", "Remove");   /* only with something in it */
         if (g_tab == TAB_ITEMS && !pick && ITEM_HAS_XY(g_isel)) { x = hint(x, "X", "Increase"); x = hint(x, "Y", "Decrease"); }
         if (g_tab == TAB_ITEMS && !pick && g_isel == ITEM_BOTTLE) x = hint(x, "Y", "Contents");
-        if (g_tab == TAB_TELEPORT && !g_tsub) { x = hint(x, "X", "Favorite"); x = hint(x, "Y", "Sort"); }
+        if (g_tab == TAB_TELEPORT && !g_tsub) {
+            if (g_tlist[g_tsel] != TP_LAST) x = hint(x, "X", "Favorite");
+            x = hint(x, "Y", "Sort");
+        }
         x = hint(x, "B", (g_tab == TAB_TELEPORT && g_tsub) || pick ? "Back" : "Close");
         (void)x;
     }

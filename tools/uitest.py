@@ -102,8 +102,10 @@ int main(int argc, char **argv)
     g_tab = TAB_TELEPORT; g_tsel = 2; g_tsub = 0; paint_panel(); shot(out, "tab3");
     g_tsub = 1; g_ssel = 1; paint_panel(); shot(out, "spots");
     /* a place whose only way in is the extra entrance row */
-    for (int i = 0; i < TP_COUNT; i++) if (g_tlist[i] == 22) g_tsel = i;
+    for (int i = 0; i < TP_ROWS; i++) if (g_tlist[i] == 22) g_tsel = i;
     g_ssel = 0; paint_panel(); shot(out, "spots2");
+    g_tsel = 0; g_tsub = 0; g_has_back = 0; paint_panel(); shot(out, "last0");
+    g_has_back = 1; g_back_place = 4; g_tsub = 1; g_ssel = 0; paint_panel(); shot(out, "last1");
     g_tsel = 2;
     g_tsub = 0; g_tab = TAB_WORLD; g_wsel = 2; g_marked = 1; g_has_back = 1; g_back_place = 4; paint_panel(); shot(out, "tab2");
     g_tab = TAB_MOVES; g_msel = 4; g_speed = 1; g_fspeed = 2; g_cheat[9] = 1; paint_panel(); shot(out, "moves");
@@ -162,7 +164,7 @@ subprocess.run([os.environ.get("ZIG", "zig"), "cc", "-O1", "-Wall", "-Wno-unused
                 "-o", exe, os.path.join(work, "uitest_main.c")], check=True)
 subprocess.run([exe, art, OUT, str(SCALE)], check=True)
 w, h = 540 * SCALE, 340 * SCALE
-for n in ("tab0", "tab0b", "tab1", "tab1b", "tab2", "tab2b", "tab3", "spots", "spots2", "fall", "moves", "bottle0", "bottle1", "bottle2", "bottle3", "dialog"):
+for n in ("tab0", "tab0b", "tab1", "tab1b", "tab2", "tab2b", "tab3", "spots", "spots2", "fall", "moves", "last0", "last1", "bottle0", "bottle1", "bottle2", "bottle3", "dialog"):
     d = open(os.path.join(OUT, n + ".rgba"), "rb").read()
     Image.frombytes("RGBA", (w, h), d).convert("RGB").save(os.path.join(OUT, n + ".png"))
     os.remove(os.path.join(OUT, n + ".rgba"))
