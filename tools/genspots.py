@@ -24,7 +24,7 @@ RENAME = {"Market square": "Potion shop"}
 # Lon Lon Ranch is part of the Hyrule Field map but gets its own place; these are its spots and our names
 # for them. The cucco game's start position is a minigame restart too, so it is reached by coordinates.
 RANCH = {"FindCuccoStartPos": "House", "StartPos_Get_Epona_Race": "Epona race start",
-         "Lon Lon Ranch: house": "House"}
+         "Lon Lon Ranch: house": "House", "Lon Lon Ranch: pasture": "Pasture"}
 BY_POSITION = {"FindCuccoStartPos"}
 # Start positions with an arrival of their own (waking up, rewards, warp songs, dream return, temple warps,
 # and two that never finished with ours). Forcing our boot event over it left a black screen, so these are
@@ -42,7 +42,9 @@ registry = open(sys.argv[1], encoding="utf-8").read()
 areas = re.findall(r'\{"([^"]*)", "([^"]*)", (\d), \w+\}', registry)   # scene, name, age (0 child)
 entries = re.findall(r'\{0x[0-9a-f]+u, (\d+), "([^"]*)", "([^"]*)", \{([^}]*)\}', registry)
 # Spots the registry lacks, taken from positions saved in the game: (scene, label, "x, y, z").
-EXTRA = [("HyruleCastle", "Zelda's garden", "4.972723f, 127.828308f, -254.788651f")]
+EXTRA = [("HyruleCastle", "Zelda's garden", "4.972723f, 127.828308f, -254.788651f"),
+         ("HyruleField_Child", "Lon Lon Ranch: pasture", "-89.548538f, 150.595718f, 249.922531f"),
+         ("HyruleField_Adult", "Lon Lon Ranch: pasture", "-89.548538f, 150.595718f, 249.922531f")]
 for scene_name, label, xyz in EXTRA:
     entries.append((str([a[0] for a in areas].index(scene_name)), label, "", xyz))
 
