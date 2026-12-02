@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <kbd>v1.2</kbd> &nbsp; <kbd>GPL-3.0</kbd> &nbsp; <kbd>by melianluthien</kbd>
+  <kbd>v1.2.0</kbd> &nbsp; <kbd>GPL-3.0</kbd> &nbsp; <kbd>by melianluthien</kbd>
 </p>
 
 <p align="center">
@@ -32,6 +32,10 @@ Press **R3** while you play and a carved-wood pause menu opens over the game. Wa
 <p align="center">
   <img src="docs/img/items.png" alt="The Items tab" width="49%">
   <img src="docs/img/world.png" alt="The World tab" width="49%">
+</p>
+
+<p align="center">
+  <img src="docs/img/movement.png" alt="The Movement tab" width="49%">
 </p>
 
 ## Features
@@ -72,7 +76,7 @@ Every item in the game, as an icon grid: swords, shields, tunics, boots, bows an
 
 | Option | What it does |
 | --- | --- |
-| **Save Position** | Remember where you are standing. A gem on the row turns green once a spot is saved (red when none). |
+| **Save Position** | Remember where you are standing. A gem on the row turns green once a spot is saved (red when none). Saving again asks before it replaces the old spot (**A** yes, **B** no). |
 | **Return to Position** | Go back to your saved spot. |
 | **Time of Day** | Pick an hour with Left / Right and apply it with **A**. |
 | **Free Camera** | Fly the camera around while Link stands still. Sticks move and look, **ZR** / **ZL** rise and descend, **A** speeds up. |
@@ -89,7 +93,7 @@ Press **A** or **Right** on a place to move into its list of arrival spots (an e
 
 You need the game (title ID `0400486024DEC000`, version **1.1.1**, build ID `E0F3CCFAF50065AE4EA01EB5AEB13B1A45DA3348`) running in **Lichii**. Your emulator may list the game update as 2.0.0; what has to match is the build ID. Wayfarer ships no game files.
 
-1. Download `Wayfarer-v1.2.zip` from the [Releases](../../releases) page and unzip it. You get a folder named `Wayfarer` with an `exefs` folder inside.
+1. Download `Wayfarer-v1.2.0.zip` from the [Releases](../../releases) page and unzip it. You get a folder named `Wayfarer` with an `exefs` folder inside.
 2. Close the game. In Lichii, right-click the game and choose **Open Mod Data Location**.
 3. Copy the whole `Wayfarer` folder in there. Inside, `exefs` must hold `subsdk8` and a file named after the build ID with the `.ips` extension.
 4. Start the game, load a save and click the right stick (**R3**) during gameplay.
@@ -112,7 +116,7 @@ You need the game (title ID `0400486024DEC000`, version **1.1.1**, build ID `E0F
 | **X / Y** | Items: more / less. Teleport: favorite / sort |
 | **Y** on the bottle | Items: open the bottle contents |
 
-The first time you switch a cheat on in a session, Wayfarer warns that cheats are experimental. Press **A** to accept.
+The first time you switch a cheat on in a session, Wayfarer warns that cheats are experimental. Press **A** to accept. The first teleport of a session adds a second notice: going somewhere you have not been yet can trigger cutscenes or events, so prefer places you have visited.
 
 While the menu is open the game is paused and doesn't see your inputs (the music keeps playing). **Free Camera**, **Return to Position**, **Time of Day**, **Switch Age** and teleporting close the menu; press **R3** to bring it back. R3 does nothing during scripted scenes and some minigames.
 
