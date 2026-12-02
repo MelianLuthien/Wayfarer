@@ -38,6 +38,24 @@ NUDGE = {"Castle door": 20.0}
 # Boot event for a start position we had none for before.
 DEFAULT_BOOT = "Dm_SY_BancChangeArrive"
 
+
+# Shorter names for the menu: no "From the", no notes in brackets, and a few wordy ones.
+SHORT = {"Blue warp arrival": "Blue warp", "Dream return spot": "Dream return", "Dream return": "Dream return",
+         "Trail return spot": "Trail return", "Near the entrance": "Near entrance",
+         "Bombchu bowling alley": "Bowling alley", "Treasure chest game": "Chest game",
+         "Back of the graveyard": "Back", "Front of the graveyard": "Front", "Windmill tunnel end": "Windmill tunnel",
+         "Statue's right hand": "Right hand", "Statue's left hand": "Left hand", "Before the boss room": "Before boss room",
+         "Minuet of Forest warp": "Minuet warp", "Bolero of Fire warp": "Bolero warp",
+         "Requiem of Spirit warp": "Requiem warp", "Deku Tree Sprout": "Deku Tree sprout",
+         "Right hand door": "Right hand", "Left hand door": "Left hand", "Bottom of the Well": "Well"}
+def short(label):
+    if label == "From the Ice Cavern (lower)":
+        return "Ice Cavern, lower"
+    out = re.sub(r"\s*\(([^)]*)\)", "", label).strip()
+    out = re.sub(r"^From (the )?", "", out)
+    out = out[:1].upper() + out[1:]
+    return SHORT.get(out, out)
+
 registry = open(sys.argv[1], encoding="utf-8").read()
 areas = re.findall(r'\{"([^"]*)", "([^"]*)", (\d), \w+\}', registry)   # scene, name, age (0 child)
 entries = re.findall(r'\{0x[0-9a-f]+u, (\d+), "([^"]*)", "([^"]*)", \{([^}]*)\}', registry)
@@ -84,7 +102,7 @@ for area, label, spawn, xyz in entries:
     boot = known_boot.get((scene, spawn), DEFAULT_BOOT) if spawn else ""
     if SCRIPTED.search(spawn):
         boot = ""   # no boot event: a plain event, so the start position plays its own arrival
-    spots.append((owners[0], age, scene, spawn, boot, label, position))
+    spots.append((owners[0], age, scene, spawn, boot, short(label), position))
 
 spots.sort(key=lambda s: (s[0], s[1]))   # stable: registry order inside a place
 
