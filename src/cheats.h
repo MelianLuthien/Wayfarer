@@ -334,6 +334,7 @@ static int do_teleport(u64 link_actor, int idx)
     const char *banc = nth(tp_dest, base_i), *start = nth(tp_dest, base_i + 1), *boot = nth(tp_dest, base_i + 2);
     if (!*banc) { dbg("[wayfarer] teleport: that place does not exist for this age\n"); return 0; }
     dbgx("teleport to place", (u64)idx);
+    if (!*boot) return do_travel_xyz(link_actor, banc, 0, start);   /* a start position that plays its own arrival */
     return do_travel(link_actor, banc, start, boot);
 }
 

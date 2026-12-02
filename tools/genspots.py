@@ -17,9 +17,13 @@ LAKE = {"LakeHylia_FromGerudoValley", "ZoraLakeHylia_FromZoraDomain", "MiniGame_
         "WaterSerenade", "OutsideOfWaterTemple"}
 # Left out: arriving there walks Link straight back out of the map, or into guards.
 SKIP = {"GerudoValley_FromLakeHylia", "GerudoFortress_FromGerudoTrainingGround"}
+# Left out: lands within a few steps of the lake path in the field (child).
+SKIP |= {"DoorOfTime_MeetImpa_EndPos"}
+# Our names for registry entries that are named after something else.
+RENAME = {"Market square": "Potion shop"}
 # Lon Lon Ranch is part of the Hyrule Field map but gets its own place; these are its spots and our names
 # for them. The cucco game's start position is a minigame restart too, so it is reached by coordinates.
-RANCH = {"FindCuccoStartPos": "Cucco yard", "StartPos_Get_Epona_Race": "Epona race start",
+RANCH = {"FindCuccoStartPos": "House", "StartPos_Get_Epona_Race": "Epona race start",
          "Lon Lon Ranch: house": "House"}
 BY_POSITION = {"FindCuccoStartPos"}
 # Start positions with an arrival of their own (waking up, rewards, warp songs, dream return, temple warps,
@@ -27,7 +31,7 @@ BY_POSITION = {"FindCuccoStartPos"}
 # reached the way the reference menu does: a plain event, then the map and start position written to the game data.
 SCRIPTED = re.compile(r"StartPos_|Warp|LinkBed|ReturnFromDreamWorld|LightPrelude|ForestMinuet|FireBolero|"
                       r"WaterSerenade|SpiritRequiem|ClearJabuJabu|After_DekuWither|DoorOfTime_|RunningRace|Lear$|"
-                      r"BombchuBowlingStartPos|HitTargetStartPos|MiniGame|DodongoCavernFront|HyruleField_FromLakeHylia|_before$|^4$")
+                      r"BombchuBowlingStartPos|HitTargetStartPos|MiniGame|DodongoCavernFront|HyruleField_FromLakeHylia|_before$|^4$|^Front$|FromMountainTrail")
 # Registry coordinates that sit on the exit trigger itself (arriving there loads the next map at once):
 # moved by this much on the third axis.
 NUDGE = {"Castle door": 20.0}
@@ -59,6 +63,7 @@ for area, label, spawn, xyz in entries:
     position = None if spawn else tuple(float(v.strip().rstrip("f")) for v in xyz.split(","))
     if position and label in NUDGE:
         position = (position[0], position[1], position[2] + NUDGE[label])
+    label = RENAME.get(label, label)
     age = int(age)
     owners = [p for p in range(len(places)) if v[p * 6 + 3 * age] == scene]
     if not owners:   # a dungeon our table lists with the same map for both ages
