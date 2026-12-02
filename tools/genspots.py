@@ -31,7 +31,10 @@ BY_POSITION = {"FindCuccoStartPos"}
 # reached the way the reference menu does: a plain event, then the map and start position written to the game data.
 SCRIPTED = re.compile(r"StartPos_|Warp|LinkBed|ReturnFromDreamWorld|LightPrelude|ForestMinuet|FireBolero|"
                       r"WaterSerenade|SpiritRequiem|ClearJabuJabu|After_DekuWither|DoorOfTime_|RunningRace|Lear$|"
-                      r"DodongoCavernFront|HyruleField_FromLakeHylia")
+                      r"DodongoCavernFront|HyruleField_FromLakeHylia|_before$|^4$")
+# Registry coordinates that sit on the exit trigger itself (arriving there loads the next map at once):
+# moved back toward the map by this much on the third axis.
+NUDGE = {"Castle door": -18.0}
 # Boot event for a start position we had none for before.
 DEFAULT_BOOT = "Dm_SY_BancChangeArrive"
 
@@ -58,6 +61,8 @@ for area, label, spawn, xyz in entries:
     if spawn in BY_POSITION:
         spawn = ""
     position = None if spawn else tuple(float(v.strip().rstrip("f")) for v in xyz.split(","))
+    if position and label in NUDGE:
+        position = (position[0], position[1], position[2] + NUDGE[label])
     age = int(age)
     owners = [p for p in range(len(places)) if v[p * 6 + 3 * age] == scene]
     if not owners:   # a dungeon our table lists with the same map for both ages
@@ -70,7 +75,7 @@ for area, label, spawn, xyz in entries:
         owners, label = [ranch], ranch_name
     assert len(owners) == 1, (scene, spawn, owners)
     boot = known_boot.get((scene, spawn), DEFAULT_BOOT) if spawn else ""
-    if SCRIPTED.match(spawn):
+    if SCRIPTED.search(spawn):
         boot = ""   # no boot event: a plain event, so the start position plays its own arrival
     spots.append((owners[0], age, scene, spawn, boot, label, position))
 

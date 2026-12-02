@@ -162,7 +162,7 @@ static const char spot_dest[] =
     "Dm_SY_BancChangeArrive\0"
     "LostWood_Child\0"
     "LostWood_GoronCitySide_before\0"
-    "Dm_SY_BancChangeArrive\0"
+    "\0"
     "LostWood_Child\0"
     "\0"
     "\0"
@@ -186,7 +186,7 @@ static const char spot_dest[] =
     "Dm_SY_BancChangeArrive\0"
     "LostWood_Adult\0"
     "LostWood_GoronCitySide_before\0"
-    "Dm_SY_BancChangeArrive\0"
+    "\0"
     "LostWood_Adult\0"
     "\0"
     "\0"
@@ -267,7 +267,7 @@ static const char spot_dest[] =
     "Dm_SY_BancChangeArrive\0"
     "Graveyard_Adult\0"
     "4\0"
-    "Dm_SY_BancChangeArrive\0"
+    "\0"
     "DeathMountainTrail_Child\0"
     "MountainTrail_CraterSide\0"
     "Dm_SY_BancChangeArrive\0"
@@ -330,7 +330,7 @@ static const char spot_dest[] =
     "Dm_SY_BancChangeArrive_GoronCity_01\0"
     "GoronCity_Child\0"
     "GoronCity_LostWoodSide_before\0"
-    "Dm_SY_BancChangeArrive\0"
+    "\0"
     "GoronCity_Child\0"
     "ReturnFromDreamWorld\0"
     "\0"
@@ -342,7 +342,7 @@ static const char spot_dest[] =
     "Dm_SY_BancChangeArrive_GoronCity_01\0"
     "GoronCity_Adult\0"
     "GoronCity_LostWoodSide_before\0"
-    "Dm_SY_BancChangeArrive\0"
+    "\0"
     "GoronCity_Adult\0"
     "ReturnFromDreamWorld\0"
     "\0"
@@ -829,7 +829,7 @@ static const unsigned char spot_xyz[SPOT_COUNT] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 static const float spot_pos[25][3] = {
     {-94.541000f, 97.349998f, 49.641998f},
     {-94.541000f, 97.349998f, 49.641998f},
-    {38.353001f, 98.635002f, 208.119995f},
+    {38.353001f, 98.635002f, 190.119995f},
     {24.000000f, 100.029999f, -2.500000f},
     {47.900002f, 100.029999f, -26.500000f},
     {45.500000f, 100.029999f, -48.099998f},
