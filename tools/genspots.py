@@ -41,6 +41,10 @@ DEFAULT_BOOT = "Dm_SY_BancChangeArrive"
 registry = open(sys.argv[1], encoding="utf-8").read()
 areas = re.findall(r'\{"([^"]*)", "([^"]*)", (\d), \w+\}', registry)   # scene, name, age (0 child)
 entries = re.findall(r'\{0x[0-9a-f]+u, (\d+), "([^"]*)", "([^"]*)", \{([^}]*)\}', registry)
+# Spots the registry lacks, taken from positions saved in the game: (scene, label, "x, y, z").
+EXTRA = [("HyruleCastle", "Zelda's garden", "4.972723f, 127.828308f, -254.788651f")]
+for scene_name, label, xyz in EXTRA:
+    entries.append((str([a[0] for a in areas].index(scene_name)), label, "", xyz))
 
 ours = open(os.path.join(ROOT, "src", "destinations.h"), encoding="utf-8").read()
 names_part, dest_part = ours.split("tp_names[] =")[1].split("tp_dest[] =")

@@ -283,7 +283,6 @@ static void do_mark(u64 a)
     g_mark_ctl = c;
     g_marked = 1;
     dbg("[wayfarer] position marked\n");
-    dbgx("mark x bits", g_mark[0]); dbgx("mark y bits", g_mark[1]); dbgx("mark z bits", g_mark[2]);
 }
 
 static void do_return(u64 a)
