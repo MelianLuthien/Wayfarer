@@ -34,7 +34,7 @@ SCRIPTED = re.compile(r"StartPos_|Warp|LinkBed|ReturnFromDreamWorld|LightPrelude
                       r"DodongoCavernFront|HyruleField_FromLakeHylia|_before$|^4$")
 # Registry coordinates that sit on the exit trigger itself (arriving there loads the next map at once):
 # moved back toward the map by this much on the third axis.
-NUDGE = {"Castle door": -18.0}
+NUDGE = {"Castle door": 20.0}
 # Boot event for a start position we had none for before.
 DEFAULT_BOOT = "Dm_SY_BancChangeArrive"
 
