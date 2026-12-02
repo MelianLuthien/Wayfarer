@@ -26,6 +26,12 @@ SKIP |= {"BombchuBowlingStartPos", "HitTargetStartPos", "MiniGameChoiceTreasureR
 RANCH = {"FindCuccoStartPos": "Cucco yard", "StartPos_Get_Epona_Race": "Epona race start",
          "Lon Lon Ranch: house": "House"}
 BY_POSITION = {"FindCuccoStartPos"}
+# Start positions with an arrival of their own (waking up, rewards, warp songs, dream return, temple warps,
+# and two that never finished with ours). Forcing our boot event over it left a black screen, so these are
+# reached the way the reference menu does: a plain event, then the map and start position written to the game data.
+SCRIPTED = re.compile(r"StartPos_|Warp|LinkBed|ReturnFromDreamWorld|LightPrelude|ForestMinuet|FireBolero|"
+                      r"WaterSerenade|SpiritRequiem|ClearJabuJabu|After_DekuWither|DoorOfTime_|RunningRace|Lear$|"
+                      r"DodongoCavernFront|HyruleField_FromLakeHylia")
 # Boot event for a start position we had none for before.
 DEFAULT_BOOT = "Dm_SY_BancChangeArrive"
 
@@ -64,6 +70,8 @@ for area, label, spawn, xyz in entries:
         owners, label = [ranch], ranch_name
     assert len(owners) == 1, (scene, spawn, owners)
     boot = known_boot.get((scene, spawn), DEFAULT_BOOT) if spawn else ""
+    if SCRIPTED.match(spawn):
+        boot = ""   # no boot event: a plain event, so the start position plays its own arrival
     spots.append((owners[0], age, scene, spawn, boot, label, position))
 
 spots.sort(key=lambda s: (s[0], s[1]))   # stable: registry order inside a place

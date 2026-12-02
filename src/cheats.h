@@ -282,7 +282,7 @@ static int link_is_child(void)
 
 /* Asks the game to go to map `banc` at coordinates: a plain event, then the map change is reserved in the
  * game data with an empty start position and the position to appear at. */
-static int do_travel_xyz(u64 link_actor, const char *banc, const float *xyz)
+static int do_travel_xyz(u64 link_actor, const char *banc, const float *xyz, const char *named)
 {
     u64 b = g_base;
     u64 now = now_ms();
@@ -295,8 +295,9 @@ static int do_travel_xyz(u64 link_actor, const char *banc, const float *xyz)
     if (((FnBoolGet)(b + FN_BOOL2))(gd, &loading, H_LOADING) && loading) { dbg("[wayfarer] teleport ignored: a map is loading\n"); return 0; }
     if (!cpy(g_tp_str[0], banc, 128)) return 0;
     g_tp_str[1][0] = 0;
+    if (named && *named && !cpy(g_tp_str[1], named, 128)) return 0;
     static float pos[4] __attribute__((aligned(16))), rot[4] __attribute__((aligned(16)));
-    for (int i = 0; i < 3; i++) { pos[i] = xyz[i]; rot[i] = 0.f; }
+    if (xyz) for (int i = 0; i < 3; i++) { pos[i] = xyz[i]; rot[i] = 0.f; }
 
     u8 *arg = g_tp_arg;
     ((FnArg)(b + FN_MAKE_ARG))(arg);
@@ -316,8 +317,10 @@ static int do_travel_xyz(u64 link_actor, const char *banc, const float *xyz)
     const char *scene = g_tp_str[0], *start = g_tp_str[1];
     ((FnWrite)(b + FN_WRITE_TEXT))(gd, &scene, H_NEXT_BANC);
     ((FnWrite)(b + FN_WRITE_TEXT))(gd, &start, H_NEXT_START);
-    ((FnWrite)(b + FN_WRITE_VEC))(gd, pos, H_NEXT_POS);
-    ((FnWrite)(b + FN_WRITE_VEC))(gd, rot, H_NEXT_ROT);
+    if (!*start) {   /* a named start position carries its own place; only coordinates need these */
+        ((FnWrite)(b + FN_WRITE_VEC))(gd, pos, H_NEXT_POS);
+        ((FnWrite)(b + FN_WRITE_VEC))(gd, rot, H_NEXT_ROT);
+    }
     g_tp_last_ms = now;
     dbg("[wayfarer] teleport requested (coordinates)\n");
     return 1;
@@ -339,7 +342,8 @@ static int do_teleport_spot(u64 link_actor, int s)
 {
     if (s < 0 || s >= SPOT_COUNT) return 0;
     dbgx("teleport to spot", (u64)s);
-    if (spot_xyz[s]) return do_travel_xyz(link_actor, nth(spot_dest, s * 3), spot_pos[spot_xyz[s] - 1]);
+    if (spot_xyz[s]) return do_travel_xyz(link_actor, nth(spot_dest, s * 3), spot_pos[spot_xyz[s] - 1], 0);
+    if (!*nth(spot_dest, s * 3 + 2)) return do_travel_xyz(link_actor, nth(spot_dest, s * 3), 0, nth(spot_dest, s * 3 + 1));
     return do_travel(link_actor, nth(spot_dest, s * 3), nth(spot_dest, s * 3 + 1), nth(spot_dest, s * 3 + 2));
 }
 
