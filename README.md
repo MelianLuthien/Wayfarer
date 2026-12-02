@@ -8,16 +8,18 @@
 </p>
 
 <p align="center">
-  <kbd>v1.2.0</kbd> &nbsp; <kbd>GPL-3.0</kbd> &nbsp; <kbd>by melianluthien</kbd>
+  <a href="https://github.com/MelianLuthien/Wayfarer/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/MelianLuthien/Wayfarer?label=release&color=f59e0b"></a>
+  <a href="https://github.com/MelianLuthien/Wayfarer/releases"><img alt="downloads" src="https://img.shields.io/github/downloads/MelianLuthien/Wayfarer/total?label=downloads&color=3b3bc9"></a>
+  <img alt="Ocarina of Time Remake" src="https://img.shields.io/badge/OoT%20Remake-1.1.1-5aa02c">
+  <img alt="emulators" src="https://img.shields.io/badge/emulators-Lichii%20%7C%20Fritchii-lightgrey">
+  <a href="LICENSE"><img alt="licence" src="https://img.shields.io/badge/licence-GPL--3.0-blue"></a>
 </p>
 
 <p align="center">
-  <a href="#features">Features</a> ·
-  <a href="#installation">Installation</a> ·
-  <a href="#using-the-menu">Using the menu</a> ·
-  <a href="#status">Status</a> ·
-  <a href="#building-from-source">Building from source</a> ·
-  <a href="#credits-and-license">Credits</a>
+  <a href="https://github.com/MelianLuthien/Wayfarer/releases/latest">Download</a> ·
+  <a href="#installation">Install guide</a> ·
+  <a href="https://github.com/MelianLuthien/Wayfarer/releases">Changelog</a> ·
+  <a href="#building-from-source">Build from source</a>
 </p>
 
 ---
