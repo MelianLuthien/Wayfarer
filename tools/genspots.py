@@ -47,12 +47,17 @@ SHORT = {"Blue warp arrival": "Blue warp", "Dream return spot": "Dream return", 
          "Statue's right hand": "Right hand", "Statue's left hand": "Left hand", "Before the boss room": "Before boss room",
          "Minuet of Forest warp": "Minuet warp", "Bolero of Fire warp": "Bolero warp",
          "Requiem of Spirit warp": "Requiem warp", "Deku Tree Sprout": "Deku Tree sprout",
-         "Right hand door": "Right hand", "Left hand door": "Left hand", "Bottom of the Well": "Well"}
+         "Right hand door": "Right hand", "Left hand door": "Left hand", "Bottom of the Well": "Well", "Gerudo river": "Gerudo river"}
 def short(label):
     if label == "From the Ice Cavern (lower)":
-        return "Ice Cavern, lower"
+        return "From Ice Cavern, lower"
     out = re.sub(r"\s*\(([^)]*)\)", "", label).strip()
-    out = re.sub(r"^From (the )?", "", out)
+    # "From X" says where Link comes from, so it stays; only the "the" goes
+    m = re.match(r"From (inside the |the )?(.*)$", out)
+    if m:
+        rest = m.group(2)
+        rest = rest[:1].upper() + rest[1:]
+        return "From " + ("inside the " if m.group(1) == "inside the " else "") + SHORT.get(rest, rest)
     out = out[:1].upper() + out[1:]
     return SHORT.get(out, out)
 
