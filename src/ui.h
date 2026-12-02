@@ -827,11 +827,22 @@ static void paint_all(void)
     if (g_dlg) {
         rr(78, 96, 384, 148, 8, 0, 0x3f2e1c, 0x2a1d12, 255);
         rr(78, 96, 384, 148, 8, 2, GOLDC, GOLDC, 255);
-        text_c(0, 270, 240, "Cheats are experimental", GOLDC);
-        text_c(1, 270, 296, "They can crash the game or damage", CREAMC);
-        text_c(1, 270, 326, "your save. Use a copy of your save.", CREAMC);
-        text(0, 150, 392, "A   Accept for this session", 0x96e278, 255);
-        text(0, 150, 428, "B   Cancel", 0xd6bea8, 255);
+        if (g_dlg == 1) {
+            text_c(0, 270, 240, "Cheats are experimental", GOLDC);
+            text_c(1, 270, 296, "They can crash the game or damage", CREAMC);
+            text_c(1, 270, 326, "your save. Use a copy of your save.", CREAMC);
+        } else if (g_dlg == 2) {
+            text_c(0, 270, 240, "Teleport with care", GOLDC);
+            text_c(1, 270, 290, "Going somewhere you have not been", CREAMC);
+            text_c(1, 270, 320, "can trigger cutscenes or events.", CREAMC);
+            text_c(1, 270, 350, "Prefer places you have visited.", CREAMC);
+        } else {
+            text_c(0, 270, 240, "Replace saved position?", GOLDC);
+            text_c(1, 270, 296, "You already have a position saved.", CREAMC);
+            text_c(1, 270, 326, "Saving now will replace it.", CREAMC);
+        }
+        text(0, 150, 392, g_dlg == 1 ? "A   Accept for this session" : g_dlg == 2 ? "A   Understood, teleport" : "A   Yes, replace it", 0x96e278, 255);
+        text(0, 150, 428, g_dlg == 3 ? "B   No, keep it" : "B   Cancel", 0xd6bea8, 255);
     }
 }
 

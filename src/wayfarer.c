@@ -207,8 +207,9 @@ static volatile int g_gen;       /* bumped whenever what the menu shows changes 
 static volatile int g_cnt_gen;   /* bumped when only item counts changed: a much smaller repaint */
 static volatile int g_open;      /* menu visible */
 static volatile int g_sel;       /* selected row */
-static volatile int g_dlg;       /* warning dialog visible */
+static volatile int g_dlg;       /* dialog shown: 0 none, 1 experimental warning, 2 first teleport, 3 replace the saved position */
 static volatile int g_warned;    /* warning accepted this session */
+static volatile int g_tpwarned;  /* the first-teleport notice was accepted this session */
 static volatile int g_pending;   /* row waiting for the warning */
 static volatile int g_tab;       /* one of TAB_* */
 static volatile int g_tsel = 1;  /* selected row of the Teleport list; starts on the first place */
@@ -423,9 +424,18 @@ static void activate(int what)
 }
 
 /* The first game-changing action of a session shows the warning. */
+/* The dialog a request needs after the experimental warning, or 0. */
+static int dialog_for(int what)
+{
+    if (what == 51 && !g_tpwarned) return 2;
+    if (what == 101 && g_marked) return 3;
+    return 0;
+}
+
 static void request(int what)
 {
-    if (!g_warned) { g_pending = what; g_dlg = 1; }
+    int d = !g_warned ? 1 : dialog_for(what);
+    if (d) { g_pending = what; g_dlg = d; }
     else activate(what);
 }
 
@@ -495,9 +505,10 @@ static void menu_input_inner(u64 e)
     if (!g_open) return;
     if (g_dlg) {
         if (e & BIT(B_A)) {
-            g_warned = 1;
-            g_dlg = 0;
-            activate(g_pending);
+            if (g_dlg == 1) g_warned = 1;
+            if (g_dlg == 2) g_tpwarned = 1;
+            g_dlg = g_dlg == 3 ? 0 : dialog_for(g_pending);
+            if (!g_dlg) activate(g_pending);
         } else if (e & BIT(B_B)) {
             g_dlg = 0;
         }
