@@ -129,7 +129,7 @@ While the menu is open the game is paused and doesn't see your inputs (the music
 
 Wayfarer 1.0 was the first public release; 1.1 adds saved favorites, a steadier Chicken Gravity, working song icons and a marker that shows whether a position is saved. 1.1.1 stops Wayfarer from blocking the emulator's built-in frame-rate patches (FPS Unlock, Dynamic FPS, High refresh fixes and others). 1.2 adds named arrival spots, pausing while the menu is open, No Fall Damage, Return to Last Location, the Movement tab, Noclip, Flight Speed, swim and climb speed, One Hit Kill and the damage multiplier.
 
-- Written and tested by hand on **Lichii for Windows** with game version 1.1.1. It has not been tried on real hardware or in other emulators.
+- Tested by hand on **Lichii for Windows** with game version 1.1.1. It has not been tried on real hardware or in other emulators.
 - God Mode, the infinite refills, Movement Speed, Flight, Free Camera and Teleport have had the most play-testing. **One Hit Kill**, **Damage Mult**, **Noclip**, **Flight Speed**, swimming and climbing speed and the position-only arrival spots are the newest and have had the least.
 - Teleport favorites and the sort order are saved to `wayfarer/favorites.bin` on the emulator's SD card, so they survive a restart. If the emulator doesn't give the game an SD card, they last only until you close the game.
 - Savestates: loading one gives Wayfarer no signal to reset, so a refill may need a moment to catch up.
@@ -175,10 +175,12 @@ The module is a single C file compiled freestanding for AArch64 and wrapped as a
 Wayfarer is free software under the **GNU GPL v3**; see [LICENSE](LICENSE).
 
 - Made by **melianluthien**.
+- Most of the code was written with AI assistance, using [Claude Code](https://claude.com/claude-code) (Anthropic).
+- **conongnang** fixed the clash with the emulator's built-in frame-rate patches.
 - The cheat logic and offsets draw on **Hookshot** (GPL-3.0), and the hook layout was worked out from **Hyrule Cheat Menu** by fxbii.dev. See [docs/RESEARCH.md](docs/RESEARCH.md).
 - The named arrival spots come from the destination list of **Fast Travel** by Clay Mullis, MIT license ([third_party/Fast-Travel-LICENSE.txt](third_party/Fast-Travel-LICENSE.txt)).
 - The addresses behind pausing, No Fall Damage, swimming, climbing and combat damage were found with the help of research in **Hyrule Cheat Menu** by fxbii.dev; the code here is Wayfarer's own.
-- Menu art: the carved frame, icons and logo were drawn for this project with AI assistance from in-game screenshots.
+- Menu art: the carved frame, icons and logo were generated for this project with [Gemini](https://gemini.google.com) (Google), using in-game screenshots as a style reference.
 - Font: [Cormorant](https://github.com/CatharsisFonts/Cormorant) by Christian Thalmann, SIL Open Font License.
 
 *The Legend of Zelda: Ocarina of Time* is a trademark and copyright of Nintendo. This is an unofficial fan project; it is not affiliated with or endorsed by Nintendo, and it contains no game code or assets.
